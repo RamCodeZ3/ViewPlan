@@ -1,0 +1,111 @@
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from enum import StrEnum
+from uuid import UUID, uuid4
+
+from .errors import InvalidGenerationTransition
+
+
+class GenerationStatus(StrEnum):
+    QUEUED = "queued"
+    INTERPRETING = "interpreting"
+    AWAITING_REVIEW = "awaiting_review"
+    BUILDING = "building"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+    @property
+    def is_terminal(self) -> bool:
+        return self in {GenerationStatus.COMPLETED, GenerationStatus.FAILED}
+
+
+@dataclass(frozen=True, slots=True)
+class ReferenceMeasure:
+    description: str
+    meters: float
+
+
+@dataclass(frozen=True, slots=True)
+class ImageInput:
+    data: bytes
+    content_type: str
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+@dataclass(slots=True)
+class Generation:
+    id: UUID
+    room_id: UUID
+    status: GenerationStatus
+    prompt: str
+    image_keys: list[str]
+    reference: ReferenceMeasure | None
+    review_required: bool
+    error: str | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    created_at: datetime = field(default_factory=_now)
+    updated_at: datetime = field(default_factory=_now)
+
+    @classmethod
+    def create(
+        cls,
+        room_id: UUID,
+        prompt: str,
+        image_keys: list[str],
+        reference: ReferenceMeasure | None,
+        review_required: bool,
+        generation_id: UUID | None = None,
+    ) -> "Generation":
+        return cls(
+            id=generation_id or uuid4(),
+            room_id=room_id,
+            status=GenerationStatus.QUEUED,
+            prompt=prompt,
+            image_keys=image_keys,
+            reference=reference,
+            review_required=review_required,
+        )
+
+    @property
+    def needs_interpretation(self) -> bool:
+        return bool(self.image_keys)
+
+    def _transition(self, allowed: set[GenerationStatus], target: GenerationStatus) -> None:
+        if self.status not in allowed:
+            raise InvalidGenerationTransition(self.id, self.status, target)
+        self.status = target
+
+    def begin_interpretation(self) -> None:
+        self._transition(
+            {GenerationStatus.QUEUED, GenerationStatus.INTERPRETING}, GenerationStatus.INTERPRETING
+        )
+        self.started_at = self.started_at or _now()
+
+    def finish_interpretation(self) -> None:
+        if self.review_required:
+            self._transition({GenerationStatus.INTERPRETING}, GenerationStatus.AWAITING_REVIEW)
+
+    def approve(self) -> None:
+        self._transition({GenerationStatus.AWAITING_REVIEW}, GenerationStatus.QUEUED)
+
+    def begin_build(self) -> None:
+        self._transition(
+            {GenerationStatus.QUEUED, GenerationStatus.INTERPRETING, GenerationStatus.BUILDING},
+            GenerationStatus.BUILDING,
+        )
+        self.started_at = self.started_at or _now()
+
+    def complete(self) -> None:
+        self._transition({GenerationStatus.BUILDING}, GenerationStatus.COMPLETED)
+        self.finished_at = _now()
+
+    def fail(self, error: str) -> None:
+        if self.status.is_terminal:
+            raise InvalidGenerationTransition(self.id, self.status, GenerationStatus.FAILED)
+        self.status = GenerationStatus.FAILED
+        self.error = error
+        self.finished_at = _now()

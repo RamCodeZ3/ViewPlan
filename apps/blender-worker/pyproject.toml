@@ -1,0 +1,45 @@
+[project]
+name = "sim-blender-worker"
+version = "0.1.0"
+description = "Generation worker: AI interpretation and headless Blender builds"
+requires-python = ">=3.12,<3.13"
+dependencies = ["sim-api", "arq>=0.26,<1"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+sim-api = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "mypy>=1.13", "ruff>=0.7"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["config", "pipeline", "runner", "worker"]
+known-third-party = ["core", "shared", "modules", "infrastructure"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src:blender_scripts"
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["arq", "arq.*", "aioboto3", "aioboto3.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+pythonpath = ["src", "blender_scripts"]
+testpaths = ["tests"]
+markers = ["blender: needs a Blender binary (BLENDER_BIN or blender on PATH)"]

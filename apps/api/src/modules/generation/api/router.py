@@ -1,0 +1,95 @@
+import json
+from collections.abc import AsyncIterator
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Form, status
+from fastapi.responses import StreamingResponse
+
+from modules.rooms.domain.room_spec import RoomSpec
+
+from ..application.commands import StartGenerationCommand
+from ..application.use_cases import (
+    ApproveGeneration,
+    GetGeneration,
+    StartGeneration,
+    WatchGeneration,
+)
+from ..domain.entities import ImageInput, ReferenceMeasure
+from .dependencies import (
+    get_approve_generation,
+    get_fresh_get_generation,
+    get_get_generation,
+    get_start_generation,
+    get_watch_generation,
+)
+from .forms import read_images, read_reference, read_spec
+from .schemas import GenerationAccepted, GenerationResponse
+
+room_generations_router = APIRouter(prefix="/rooms/{room_id}/generations", tags=["generation"])
+router = APIRouter(prefix="/generations", tags=["generation"])
+
+
+@room_generations_router.post("", status_code=status.HTTP_202_ACCEPTED)
+async def start_generation(
+    room_id: UUID,
+    images: Annotated[list[ImageInput], Depends(read_images)],
+    reference: Annotated[ReferenceMeasure | None, Depends(read_reference)],
+    spec: Annotated[RoomSpec | None, Depends(read_spec)],
+    use_case: Annotated[StartGeneration, Depends(get_start_generation)],
+    prompt: Annotated[str, Form(max_length=4000)] = "",
+    review: Annotated[bool, Form(description="Pause for spec review before building")] = False,
+) -> GenerationAccepted:
+    generation = await use_case.execute(
+        StartGenerationCommand(
+            room_id=room_id,
+            prompt=prompt,
+            images=images,
+            reference=reference,
+            review_required=review,
+            spec=spec,
+        )
+    )
+    return GenerationAccepted(generation_id=generation.id, status=generation.status)
+
+
+@router.get("/{generation_id}")
+async def get_generation(
+    generation_id: UUID,
+    use_case: Annotated[GetGeneration, Depends(get_get_generation)],
+) -> GenerationResponse:
+    return GenerationResponse.from_entity(await use_case.execute(generation_id))
+
+
+@router.post("/{generation_id}/approve")
+async def approve_generation(
+    generation_id: UUID,
+    use_case: Annotated[ApproveGeneration, Depends(get_approve_generation)],
+) -> GenerationResponse:
+    return GenerationResponse.from_entity(await use_case.execute(generation_id))
+
+
+@router.get(
+    "/{generation_id}/events",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}}},
+)
+async def stream_generation_events(
+    generation_id: UUID,
+    lookup: Annotated[GetGeneration, Depends(get_fresh_get_generation)],
+    watch: Annotated[WatchGeneration, Depends(get_watch_generation)],
+) -> StreamingResponse:
+    await lookup.execute(generation_id)
+
+    async def stream() -> AsyncIterator[str]:
+        async for event in watch.execute(generation_id):
+            if event is None:
+                yield ": keep-alive\n\n"
+            else:
+                yield f"event: status\ndata: {json.dumps(event)}\n\n"
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

@@ -1,0 +1,139 @@
+"""GenerationPipeline against a real database (TEST_DATABASE_URL), with fake AI and storage."""
+
+import asyncio
+import os
+from collections.abc import AsyncIterator
+from pathlib import Path
+from uuid import UUID
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from modules.generation.application.pipeline import UNEXPECTED_FAILURE
+from modules.generation.domain.entities import (
+    Generation,
+    GenerationStatus,
+    ImageInput,
+    ReferenceMeasure,
+)
+from modules.generation.infrastructure.repository import SqlAlchemyGenerationRepository
+from modules.projects.domain.entities import Project
+from modules.projects.infrastructure.repository import SqlAlchemyProjectRepository
+from modules.rooms.domain.entities import Room
+from modules.rooms.domain.room_spec import RoomSpec
+from modules.rooms.infrastructure.repository import SqlAlchemyRoomRepository
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+
+from pipeline import GenerationPipeline
+
+DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+API_ROOT = Path(__file__).resolve().parents[2] / "api"
+SPEC = RoomSpec.model_validate_json(
+    (API_ROOT.parents[1] / "packages/room-spec/fixtures/valid/rectangular-room.json").read_text()
+)
+
+pytestmark = pytest.mark.skipif(DATABASE_URL is None, reason="TEST_DATABASE_URL is not set")
+
+
+class Storage:
+    def __init__(self) -> None:
+        self.objects: dict[str, bytes] = {"img/00.jpg": b"jpeg"}
+
+    async def put(self, key: str, data: bytes, content_type: str) -> None:
+        self.objects[key] = data
+
+    async def get(self, key: str) -> bytes:
+        return self.objects[key]
+
+    async def presigned_url(self, key: str, expires_in: int = 3600) -> str:
+        return key
+
+
+class Events:
+    async def publish(self, channel: str, payload: dict[str, object]) -> None:
+        return None
+
+
+class ExplodingAi:
+    async def interpret_room(
+        self, images: list[ImageInput], prompt: str, reference: ReferenceMeasure
+    ) -> RoomSpec:
+        raise RuntimeError("unexpected SDK bug")
+
+
+class StaticAi:
+    async def interpret_room(
+        self, images: list[ImageInput], prompt: str, reference: ReferenceMeasure
+    ) -> RoomSpec:
+        return SPEC
+
+
+class Builder:
+    async def build(self, spec: RoomSpec, output: Path) -> None:
+        await asyncio.to_thread(output.write_bytes, b"glb")
+
+
+@pytest.fixture(scope="module")
+async def engine() -> AsyncIterator[AsyncEngine]:
+    assert DATABASE_URL is not None
+    alembic_config = Config(str(API_ROOT / "alembic.ini"))
+    alembic_config.set_main_option("sqlalchemy.url", DATABASE_URL)
+    await asyncio.to_thread(command.upgrade, alembic_config, "head")
+    engine = create_async_engine(DATABASE_URL)
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+async def factory(engine: AsyncEngine) -> async_sessionmaker:  # type: ignore[type-arg]
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("TRUNCATE installations, generations, catalog_items, rooms, projects CASCADE")
+        )
+    return async_sessionmaker(engine, expire_on_commit=False)
+
+
+async def _queued_generation(factory: async_sessionmaker) -> tuple[UUID, UUID]:  # type: ignore[type-arg]
+    async with factory() as session:
+        project = Project.create("HQ", "owner")
+        await SqlAlchemyProjectRepository(session).add(project)
+        room = Room.create(project.id, "Lobby")
+        await SqlAlchemyRoomRepository(session).add(room)
+        generation = Generation.create(
+            room.id, "", ["img/00.jpg"], ReferenceMeasure("door", 0.9), review_required=False
+        )
+        await SqlAlchemyGenerationRepository(session).add(generation)
+        await session.commit()
+        return generation.id, room.id
+
+
+def _pipeline(factory: async_sessionmaker, ai: object, storage: Storage) -> GenerationPipeline:  # type: ignore[type-arg]
+    return GenerationPipeline(factory, ai, Builder(), storage, Events())  # type: ignore[arg-type]
+
+
+async def test_interpret_then_build_completes(factory: async_sessionmaker) -> None:  # type: ignore[type-arg]
+    generation_id, room_id = await _queued_generation(factory)
+    storage = Storage()
+
+    await _pipeline(factory, StaticAi(), storage).interpret(generation_id)
+
+    async with factory() as session:
+        generation = await SqlAlchemyGenerationRepository(session).get(generation_id)
+        room = await SqlAlchemyRoomRepository(session).get(room_id)
+    assert generation is not None and room is not None
+    assert generation.status is GenerationStatus.COMPLETED
+    assert room.model_key in storage.objects
+    assert room.spec == SPEC
+
+
+async def test_unexpected_errors_mark_the_generation_failed(factory: async_sessionmaker) -> None:  # type: ignore[type-arg]
+    generation_id, _ = await _queued_generation(factory)
+
+    await _pipeline(factory, ExplodingAi(), Storage()).interpret(generation_id)
+
+    async with factory() as session:
+        generation = await SqlAlchemyGenerationRepository(session).get(generation_id)
+    assert generation is not None
+    assert generation.status is GenerationStatus.FAILED
+    assert generation.error == UNEXPECTED_FAILURE

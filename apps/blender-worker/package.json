@@ -1,0 +1,11 @@
+{
+  "name": "@sim/blender-worker",
+  "private": true,
+  "scripts": {
+    "dev": "cd src && uv run arq worker.WorkerSettings --watch .",
+    "start": "cd src && uv run arq worker.WorkerSettings",
+    "lint": "uv run ruff check . && uv run ruff format --check .",
+    "typecheck": "uv run mypy src tests",
+    "test": "uv run pytest"
+  }
+}

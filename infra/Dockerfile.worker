@@ -1,0 +1,28 @@
+FROM python:3.12-slim
+
+ARG BLENDER_VERSION=5.2.3
+ARG BLENDER_SERIES=5.2
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl xz-utils \
+        libx11-6 libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+        libgl1 libegl1 libsm6 libice6 libglib2.0-0 \
+    && curl -fsSL "https://download.blender.org/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
+        | tar -xJ -C /opt \
+    && mv "/opt/blender-${BLENDER_VERSION}-linux-x64" /opt/blender \
+    && apt-get purge -y curl xz-utils && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH" BLENDER_BIN=/opt/blender/blender
+
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+COPY apps/api apps/api
+COPY apps/blender-worker apps/blender-worker
+RUN uv sync --frozen --no-dev --package sim-blender-worker
+
+RUN useradd --create-home worker
+USER worker
+WORKDIR /app/apps/blender-worker/src
+CMD ["arq", "worker.WorkerSettings"]

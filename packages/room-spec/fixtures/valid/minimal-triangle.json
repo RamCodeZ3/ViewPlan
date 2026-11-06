@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "dimensions": { "width": 3, "length": 3, "height": 2.5 },
+  "walls": [
+    { "id": "a", "start": [0, 0], "end": [3, 0] },
+    { "id": "b", "start": [3, 0], "end": [0, 3] },
+    { "id": "c", "start": [0, 3], "end": [0, 0] }
+  ]
+}

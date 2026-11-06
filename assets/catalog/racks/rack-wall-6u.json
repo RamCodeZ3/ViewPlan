@@ -1,0 +1,11 @@
+{
+  "slug": "rack-wall-6u",
+  "type": "rack",
+  "name": "Wall rack 6U",
+  "model": "racks/rack-wall-6u.glb",
+  "specs": {
+    "size": [0.6, 0.37, 0.45],
+    "anchor": [0, 0, -0.225],
+    "forward": [0, 0, 1]
+  }
+}

@@ -1,0 +1,27 @@
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from .scene import Scene
+
+
+@dataclass(slots=True)
+class Installation:
+    id: UUID
+    room_id: UUID
+    scene: Scene
+    version: int
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+    @classmethod
+    def empty(cls, room_id: UUID) -> "Installation":
+        return cls(id=uuid4(), room_id=room_id, scene=Scene(), version=0)
+
+    @property
+    def is_persisted(self) -> bool:
+        return self.version > 0
+
+    def replace_scene(self, scene: Scene) -> None:
+        self.scene = scene
+        self.version += 1

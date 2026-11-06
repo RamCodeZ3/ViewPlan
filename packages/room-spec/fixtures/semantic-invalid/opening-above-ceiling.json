@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "dimensions": { "width": 5, "length": 4, "height": 2.7 },
+  "walls": [
+    { "id": "w1", "start": [0, 0], "end": [5, 0] },
+    { "id": "w2", "start": [5, 0], "end": [5, 4] },
+    { "id": "w3", "start": [5, 4], "end": [0, 0] }
+  ],
+  "openings": [{ "id": "o1", "type": "window", "wall": "w1", "offset": 1, "width": 1, "height": 1.5, "sill": 1.5 }]
+}

@@ -1,0 +1,14 @@
+{
+  "slug": "cam-bullet-01",
+  "type": "camera",
+  "name": "Bullet 8MP",
+  "model": "cameras/bullet-8mp.glb",
+  "specs": {
+    "horizontalFov": 85,
+    "verticalFov": 45,
+    "range": 30,
+    "size": [0.08, 0.08, 0.22],
+    "anchor": [0, 0.04, -0.11],
+    "forward": [0, 0, 1]
+  }
+}

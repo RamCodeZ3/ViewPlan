@@ -1,0 +1,10 @@
+from uuid import UUID
+
+from shared.errors import NotFoundError
+
+
+class ProjectNotFound(NotFoundError):
+    code = "project_not_found"
+
+    def __init__(self, project_id: UUID) -> None:
+        super().__init__(f"Project {project_id} was not found")

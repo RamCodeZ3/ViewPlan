@@ -1,0 +1,12 @@
+{
+  "slug": "conduit-20mm",
+  "type": "conduit",
+  "name": "PVC conduit 20 mm",
+  "model": "conduits/conduit-20mm.glb",
+  "specs": {
+    "size": [0.02, 0.02, 1.0],
+    "anchor": [0, 0, 0],
+    "forward": [0, 0, 1],
+    "diameter": 0.02
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@sim/room-spec",
+  "private": true,
+  "version": "0.1.0",
+  "files": ["room-spec.schema.json", "dist"],
+  "scripts": {
+    "generate": "json2ts -i room-spec.schema.json -o dist/room-spec.d.ts"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "^15.0.0"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "slug": "box-junction-01",
+  "type": "enclosure",
+  "name": "Junction box 100x100",
+  "model": "enclosures/junction-box-100.glb",
+  "specs": {
+    "size": [0.1, 0.1, 0.06],
+    "anchor": [0, 0, -0.03],
+    "forward": [0, 0, 1]
+  }
+}

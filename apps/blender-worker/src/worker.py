@@ -2,6 +2,7 @@ import logging
 from typing import Any, ClassVar
 from uuid import UUID
 
+import core.models_registry  # noqa: F401  # registers every model so cross-module foreign keys resolve
 from arq.connections import RedisSettings
 from core.database import get_engine, get_session_factory
 from core.logging import configure_logging

@@ -17,7 +17,8 @@ infra                docker-compose, Dockerfile.api, Dockerfile.worker
 ## Requirements
 
 - Python 3.12 and [uv](https://docs.astral.sh/uv/)
-- Docker (Postgres 16, Redis 7, MinIO)
+- Node 24 and pnpm 9
+- Docker or Podman (Postgres 16, Redis 7, MinIO)
 - Blender 5.2 on the worker host (`BLENDER_BIN` = executable or release folder, or `blender` on the PATH),
   or use `infra/Dockerfile.worker`, which pins 5.2.3
 
@@ -25,29 +26,31 @@ infra                docker-compose, Dockerfile.api, Dockerfile.worker
 
 ```bash
 cp .env.example .env            # then set GEMINI_API_KEY
-uv sync --all-packages
-docker compose -f infra/docker-compose.yml up -d
-
-cd apps/api
-uv run alembic upgrade head
-uv run python scripts/seed_catalog.py
-uv run fastapi dev src/main.py  # http://localhost:8000/docs
-
-# second terminal
-cd apps/blender-worker/src
-BLENDER_BIN=/path/to/blender-5.2.3-linux-x64 uv run arq worker.WorkerSettings
-```
-
-Web app (Node 24, pnpm 9):
-
-```bash
-pnpm install
 cp apps/web/.env.example apps/web/.env.local
-pnpm --filter @sim/web dev       # http://localhost:3000
-pnpm --filter @sim/web test
+uv sync --all-packages
+pnpm install
+pnpm dev
 ```
 
-Or run the backend in containers: `docker compose -f infra/docker-compose.yml --profile app up --build`.
+`pnpm dev` starts Postgres, Redis and MinIO (`scripts/infra.sh`, with Docker when the daemon is
+reachable and Podman otherwise), then runs the API (migrations and catalog seed included), the
+worker and the web app:
+
+| Service | URL |
+|---|---|
+| Web | http://localhost:3000 |
+| API docs | http://localhost:8000/docs |
+| MinIO console | http://localhost:9001 (`sim` / `simsimsim`) |
+
+If a local PostgreSQL already uses port 5432, set `POSTGRES_HOST_PORT=5433` and the same port in
+`DATABASE_URL` in `.env`. `pnpm infra:down` stops the containers.
+
+The worker builds rooms with Blender 5.2 (`BLENDER_BIN` = executable or release folder, or
+`blender` on the PATH). Or run the backend in containers:
+`docker compose -f infra/docker-compose.yml --profile app up --build`.
+
+Tests: `pnpm test`. API integration tests need `TEST_DATABASE_URL` pointing at a throwaway
+database (they reset its schema) or Docker for testcontainers.
 
 ## Gemini
 

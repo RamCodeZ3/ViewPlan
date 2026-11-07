@@ -2,7 +2,7 @@
   "name": "@sim/api",
   "private": true,
   "scripts": {
-    "dev": "uv run fastapi dev src/main.py",
+    "dev": "uv run alembic upgrade head && uv run python scripts/seed_catalog.py && uv run fastapi dev src/main.py",
     "lint": "uv run ruff check . && uv run ruff format --check .",
     "typecheck": "uv run mypy src tests",
     "test": "uv run pytest",

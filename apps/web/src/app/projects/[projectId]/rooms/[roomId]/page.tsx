@@ -1,4 +1,5 @@
-import { RoomPendingScreen } from "@/features/projects";
+import { CameraViewWindow } from "@/features/camera-view";
+import { SceneEditorScreen } from "@/features/scene-editor";
 
 export default async function RoomEditorPage({
   params,
@@ -6,5 +7,7 @@ export default async function RoomEditorPage({
   params: Promise<{ projectId: string; roomId: string }>;
 }) {
   const { projectId, roomId } = await params;
-  return <RoomPendingScreen projectId={projectId} roomId={roomId} stage="editor" />;
+  return (
+    <SceneEditorScreen projectId={projectId} roomId={roomId} viewWindow={<CameraViewWindow />} />
+  );
 }

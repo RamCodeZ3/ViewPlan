@@ -8,6 +8,8 @@ import {
   deviceUpdated,
   editorReducer,
   initialEditorState,
+  placementEnded,
+  placementStarted,
   sceneLoaded,
   sceneSaved,
   toolChanged,
@@ -68,6 +70,42 @@ describe("editorReducer", () => {
     expect(state.viewWindow).toEqual({ deviceId: null, mode: "closed" });
   });
 
+  it("drops cables connected to a removed device", () => {
+    const state = editorReducer(
+      withCamera({
+        cables: [
+          {
+            id: "K1",
+            from: "C1",
+            to: "R1",
+            path: [
+              [0, 0, 0],
+              [1, 0, 0],
+            ],
+          },
+          {
+            id: "K2",
+            from: "C2",
+            to: "R1",
+            path: [
+              [0, 0, 0],
+              [1, 0, 0],
+            ],
+          },
+        ],
+      }),
+      deviceRemoved("C1"),
+    );
+    expect(state.cables.map((cable) => cable.id)).toEqual(["K2"]);
+  });
+
+  it("tracks keyboard placement until a device is added", () => {
+    const placing = editorReducer(initialEditorState, placementStarted("cam-dome-01"));
+    expect(placing.placingCatalogId).toBe("cam-dome-01");
+    expect(editorReducer(placing, deviceAdded(camera)).placingCatalogId).toBeNull();
+    expect(editorReducer(placing, placementEnded()).placingCatalogId).toBeNull();
+  });
+
   it("keeps the view window when removing another device", () => {
     const state = editorReducer(
       withCamera({ viewWindow: { deviceId: "C2", mode: "mini" } }),
@@ -111,9 +149,28 @@ describe("editorReducer", () => {
   it("loads a scene as clean state", () => {
     const state = editorReducer(
       withCamera({ dirty: true, selectedId: "C1" }),
-      sceneLoaded({ scene: { devices: [{ ...camera, id: "C7" }], cables: [] }, version: 12 }),
+      sceneLoaded({
+        roomId: "r1",
+        scene: {
+          devices: [{ ...camera, id: "C7" }],
+          cables: [
+            {
+              id: "K1",
+              from: "C7",
+              to: "R1",
+              path: [
+                [0, 0, 0],
+                [1, 0, 0],
+              ],
+            },
+          ],
+        },
+        version: 12,
+      }),
     );
+    expect(state.roomId).toBe("r1");
     expect(Object.keys(state.devices)).toEqual(["C7"]);
+    expect(state.cables).toHaveLength(1);
     expect(state.selectedId).toBeNull();
     expect(state.version).toBe(12);
     expect(state.dirty).toBe(false);

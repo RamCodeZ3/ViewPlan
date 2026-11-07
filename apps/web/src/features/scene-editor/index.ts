@@ -1,9 +1,16 @@
+export { SceneEditorScreen, type SceneEditorScreenProps } from "./components/scene-editor-screen";
+export { useCatalogEntries, useEditorRoom } from "./hooks/use-editor-room";
+export type { CatalogEntry } from "./services/catalog";
+export { cameraAspect, cameraOptics } from "./services/optics";
+export { deviceMount, deviceSurface } from "./services/placement";
 export {
   deviceAdded,
   deviceRemoved,
   deviceSelected,
   deviceUpdated,
   editorReducer,
+  placementEnded,
+  placementStarted,
   sceneLoaded,
   sceneSaved,
   toolChanged,
@@ -13,9 +20,13 @@ export {
 } from "./store/editor-slice";
 export type { EditorState } from "./store/editor-slice";
 export {
+  selectDeviceList,
   selectDevices,
+  selectEditorRoomId,
   selectEditorTool,
-  selectSaveState,
+  selectIsDirty,
+  selectSceneDocument,
+  selectSceneVersion,
   selectSelectedDevice,
   selectSelectedDeviceId,
   selectViewWindow,

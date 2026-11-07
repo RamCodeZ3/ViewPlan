@@ -40,20 +40,6 @@ export const projectsCopy = {
     defaultName: (index: number) => `Sala ${index}`,
     failed: "No se pudo crear la sala.",
   },
-  pending: {
-    breadcrumbRoot: "Proyectos",
-    editor: {
-      title: "Editor de escena",
-      body: "El editor 3D con cámaras, cobertura y cableado llega en la fase 2. Mientras tanto puedes revisar el plano de la sala.",
-    },
-    generate: {
-      title: "Generar sala desde fotos",
-      body: "La carga de fotos o de un RoomSpec y el seguimiento de la generación llegan en la fase 3.",
-    },
-    backToProject: "Volver al proyecto",
-    loading: "Cargando sala…",
-    notFound: "Esta sala no existe o fue eliminada.",
-  },
   room: {
     status: {
       ready: "Lista",

@@ -211,7 +211,7 @@ export function buildPlanPreview(spec: RoomSpec): PlanPreview {
       invalidLabels.push({
         id: opening.id,
         text: opening.id,
-        at: point(labelAt.x - frame.inward.x * offset, labelAt.y - frame.inward.y * offset),
+        at: point(labelAt.x + frame.inward.x * offset, labelAt.y + frame.inward.y * offset),
       });
     }
   }

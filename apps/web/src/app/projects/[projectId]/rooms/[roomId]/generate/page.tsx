@@ -1,4 +1,4 @@
-import { RoomPendingScreen } from "@/features/projects";
+import { GenerateScreen } from "@/features/room-generation";
 
 export default async function RoomGeneratePage({
   params,
@@ -6,5 +6,5 @@ export default async function RoomGeneratePage({
   params: Promise<{ projectId: string; roomId: string }>;
 }) {
   const { projectId, roomId } = await params;
-  return <RoomPendingScreen projectId={projectId} roomId={roomId} stage="generate" />;
+  return <GenerateScreen projectId={projectId} roomId={roomId} />;
 }

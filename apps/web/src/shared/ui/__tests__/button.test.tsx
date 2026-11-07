@@ -14,6 +14,7 @@ describe("Button", () => {
     "ghost",
     "accent",
     "danger",
+    "dashed",
     "dashed-accent",
     "dashed-warn",
   ] as const)("renders the %s variant as a button", (variant) => {

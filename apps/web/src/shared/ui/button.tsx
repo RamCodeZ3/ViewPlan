@@ -4,7 +4,14 @@ import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
 import { cx } from "@/shared/lib/class-names";
 
 export type ButtonVariant =
-  "primary" | "secondary" | "ghost" | "accent" | "danger" | "dashed-accent" | "dashed-warn";
+  | "primary"
+  | "secondary"
+  | "ghost"
+  | "accent"
+  | "danger"
+  | "dashed"
+  | "dashed-accent"
+  | "dashed-warn";
 
 export type ButtonSize = "md" | "lg";
 
@@ -26,6 +33,8 @@ const variants: Record<ButtonVariant, string> = {
   ghost: "border-transparent bg-transparent text-text-secondary hover:bg-surface-raised",
   accent: "border-blue bg-blue-tint-medium font-semibold text-blue-text hover:bg-blue-tint",
   danger: "border-danger-border bg-transparent text-danger-text hover:bg-danger-tint",
+  dashed:
+    "border-dashed border-border-muted bg-transparent text-text-muted hover:border-text-subtle hover:text-text",
   "dashed-accent":
     "border-dashed border-blue-dashed bg-blue-tint-soft text-blue-text hover:bg-blue-tint-medium",
   "dashed-warn":

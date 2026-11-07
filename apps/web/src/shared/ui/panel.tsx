@@ -26,11 +26,20 @@ export function SidePanel({ label, side, children, className }: SidePanelProps) 
   );
 }
 
-export function SectionLabel({ children, id }: { children: ReactNode; id?: string }) {
+export interface SectionLabelProps {
+  children: ReactNode;
+  id?: string;
+  as?: "h2" | "p";
+}
+
+export function SectionLabel({ children, id, as: Tag = "h2" }: SectionLabelProps) {
   return (
-    <h2 id={id} className="m-0 text-2xs font-semibold tracking-[0.08em] text-text-subtle uppercase">
+    <Tag
+      id={id}
+      className="m-0 text-2xs font-semibold tracking-[0.08em] text-text-subtle uppercase"
+    >
       {children}
-    </h2>
+    </Tag>
   );
 }
 

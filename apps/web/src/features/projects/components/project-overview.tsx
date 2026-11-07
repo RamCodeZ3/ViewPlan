@@ -6,7 +6,9 @@ import { formatRelativeDay } from "@/shared/lib/relative-date";
 import { Alert, Button, PageTitle } from "@/shared/ui";
 
 import { projectsCopy } from "../copy";
-import { useGetProjectQuery, useListRoomsQuery } from "../services/projects-api";
+import { useGetProjectQuery } from "@/store/room-endpoints";
+
+import { useListRoomsQuery } from "../services/projects-api";
 import { filterRooms, lastUpdated, roomFilters, type RoomFilter } from "../services/room-filters";
 import { NewRoomTile } from "./new-room-tile";
 import { RoomCard } from "./room-card";

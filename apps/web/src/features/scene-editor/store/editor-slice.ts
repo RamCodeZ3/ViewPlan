@@ -1,9 +1,12 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-import type { Device, EditorTool, SceneDocument, ViewWindowMode } from "../types";
+import type { Cable, Device, EditorTool, SceneDocument, ViewWindowMode } from "../types";
 
 export interface EditorState {
+  roomId: string | null;
   devices: Record<string, Device>;
+  cables: Cable[];
+  placingCatalogId: string | null;
   selectedId: string | null;
   tool: EditorTool;
   viewWindow: { deviceId: string | null; mode: ViewWindowMode };
@@ -12,7 +15,10 @@ export interface EditorState {
 }
 
 export const initialEditorState: EditorState = {
+  roomId: null,
   devices: {},
+  cables: [],
+  placingCatalogId: null,
   selectedId: null,
   tool: "orbit",
   viewWindow: { deviceId: null, mode: "closed" },
@@ -29,6 +35,7 @@ const editorSlice = createSlice({
     deviceAdded(state, action: PayloadAction<Device>) {
       state.devices[action.payload.id] = action.payload;
       state.selectedId = action.payload.id;
+      state.placingCatalogId = null;
       state.dirty = true;
     },
     deviceUpdated(state, action: PayloadAction<Partial<Device> & Pick<Device, "id">>) {
@@ -39,6 +46,9 @@ const editorSlice = createSlice({
     },
     deviceRemoved(state, action: PayloadAction<string>) {
       delete state.devices[action.payload];
+      state.cables = state.cables.filter(
+        (cable) => cable.from !== action.payload && cable.to !== action.payload,
+      );
       if (state.selectedId === action.payload) state.selectedId = null;
       if (state.viewWindow.deviceId === action.payload) state.viewWindow = { ...closedViewWindow };
       state.dirty = true;
@@ -60,10 +70,22 @@ const editorSlice = createSlice({
     viewWindowClosed(state) {
       state.viewWindow = { ...closedViewWindow };
     },
-    sceneLoaded(state, action: PayloadAction<{ scene: SceneDocument; version: number }>) {
+    placementStarted(state, action: PayloadAction<string>) {
+      state.placingCatalogId = action.payload;
+    },
+    placementEnded(state) {
+      state.placingCatalogId = null;
+    },
+    sceneLoaded(
+      state,
+      action: PayloadAction<{ roomId: string; scene: SceneDocument; version: number }>,
+    ) {
+      state.roomId = action.payload.roomId;
       state.devices = Object.fromEntries(
         action.payload.scene.devices.map((device) => [device.id, device]),
       );
+      state.cables = action.payload.scene.cables;
+      state.placingCatalogId = null;
       state.selectedId = null;
       state.viewWindow = { ...closedViewWindow };
       state.version = action.payload.version;
@@ -87,6 +109,8 @@ export const {
   viewWindowClosed,
   sceneLoaded,
   sceneSaved,
+  placementStarted,
+  placementEnded,
 } = editorSlice.actions;
 
 export const editorReducer = editorSlice.reducer;

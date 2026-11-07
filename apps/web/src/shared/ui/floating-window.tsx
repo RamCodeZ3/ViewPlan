@@ -16,6 +16,8 @@ export interface FloatingWindowProps {
   onClose: () => void;
   headerDetail?: ReactNode;
   footer?: ReactNode;
+  /** Width / height of the body in mini mode. */
+  bodyAspect?: number;
   children: ReactNode;
 }
 
@@ -27,6 +29,7 @@ export function FloatingWindow({
   onClose,
   headerDetail,
   footer,
+  bodyAspect = 4 / 3,
   children,
 }: FloatingWindowProps) {
   const isMax = mode === "max";
@@ -38,7 +41,7 @@ export function FloatingWindow({
       aria-label={ariaLabel}
       data-mode={mode}
       className={cx(
-        "absolute z-10 flex flex-col overflow-hidden border border-blue bg-surface-sunken shadow-float",
+        "absolute z-20 flex flex-col overflow-hidden border border-blue bg-surface-sunken shadow-float",
         isMax
           ? "inset-0 rounded-lg"
           : "right-4 bottom-4 w-view-window max-w-[calc(100%-28px)] rounded-md",
@@ -63,7 +66,10 @@ export function FloatingWindow({
           <IconButton label={copy.close} icon={<CloseIcon size={16} />} onClick={onClose} />
         </span>
       </header>
-      <div className={cx("relative bg-viewport", isMax ? "flex-1" : "aspect-[4/3]")}>
+      <div
+        className={cx("relative bg-viewport", isMax && "flex-1")}
+        style={isMax ? undefined : { aspectRatio: bodyAspect }}
+      >
         {children}
       </div>
       {!isMax && footer && (

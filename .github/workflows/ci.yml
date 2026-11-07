@@ -16,6 +16,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: API client is up to date
+        run: |
+          pnpm --filter @sim/api-client generate
+          git diff --exit-code packages/api-client
       - run: pnpm --filter @sim/web lint
       - run: pnpm --filter @sim/web typecheck
       - run: pnpm --filter @sim/web test

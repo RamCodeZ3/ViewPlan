@@ -4,7 +4,12 @@ import pytest
 from pydantic import ValidationError
 
 from modules.installations.application.commands import SaveInstallationCommand
-from modules.installations.application.use_cases import GetInstallation, SaveInstallation
+from modules.installations.application.use_cases import (
+    GetInstallation,
+    SaveInstallation,
+    SummarizeInstallations,
+)
+from modules.installations.domain.entities import Installation
 from modules.installations.domain.errors import (
     RoomNotFound,
     StaleInstallation,
@@ -123,3 +128,40 @@ def test_scene_round_trips_with_camel_case_aliases() -> None:
 def test_scene_rejects_inconsistent_references(scene: dict[str, object], message: str) -> None:
     with pytest.raises(ValidationError, match=message):
         Scene.model_validate(scene)
+
+
+def test_cable_length_sums_every_segment() -> None:
+    scene = Scene.model_validate(
+        {
+            "devices": [
+                {"id": "c1", "catalogId": "cam", "position": [0, 0, 0]},
+                {"id": "r1", "catalogId": "rack", "position": [3, 4, 0]},
+            ],
+            "cables": [
+                {"id": "k1", "from": "c1", "to": "r1", "path": [[0, 0, 0], [3, 0, 0], [3, 4, 0]]},
+                {"id": "k2", "from": "c1", "to": "r1", "path": [[0, 0, 0], [0, 0, 2.5]]},
+            ],
+        }
+    )
+
+    assert scene.cables[0].length == pytest.approx(7.0)
+    assert scene.cable_length == pytest.approx(9.5)
+
+
+async def test_summaries_count_devices_and_cable_length() -> None:
+    repository = FakeInstallationRepository()
+    room_id, empty_room_id = uuid4(), uuid4()
+    installation = Installation.empty(room_id)
+    installation.replace_scene(SCENE)
+    await repository.add(installation)
+
+    summaries = await SummarizeInstallations(repository).execute([room_id, empty_room_id])
+
+    assert summaries[room_id].device_count == 2
+    assert summaries[room_id].cable_length == pytest.approx(0.3)
+    assert summaries[empty_room_id].device_count == 0
+    assert summaries[empty_room_id].cable_length == 0
+
+
+async def test_summaries_of_no_rooms_are_empty() -> None:
+    assert await SummarizeInstallations(FakeInstallationRepository()).execute([]) == {}

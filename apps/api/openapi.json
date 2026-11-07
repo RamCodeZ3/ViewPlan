@@ -808,10 +808,19 @@
       },
       "RoomResponse": {
         "properties": {
+          "cableLength": {
+            "description": "Total cable length in meters",
+            "title": "Cablelength",
+            "type": "number"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
             "type": "string"
+          },
+          "deviceCount": {
+            "title": "Devicecount",
+            "type": "integer"
           },
           "id": {
             "format": "uuid",
@@ -864,6 +873,8 @@
           "status",
           "spec",
           "modelUrl",
+          "deviceCount",
+          "cableLength",
           "createdAt",
           "updatedAt"
         ],

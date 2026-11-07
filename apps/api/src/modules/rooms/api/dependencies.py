@@ -1,6 +1,7 @@
 from shared.dependencies import SessionDep, UnitOfWorkDep
 
-from ..application.use_cases import CreateRoom, GetRoom, ListRooms, UpdateRoomSpec
+from ..application.use_cases import CreateRoom, GetRoom, ListRooms, SummarizeRooms, UpdateRoomSpec
+from ..infrastructure.installation_reader import FacadeInstallationSummaryReader
 from ..infrastructure.project_reader import FacadeProjectReader
 from ..infrastructure.repository import SqlAlchemyRoomRepository
 
@@ -19,6 +20,10 @@ def get_get_room(session: SessionDep) -> GetRoom:
 
 def get_list_rooms(session: SessionDep) -> ListRooms:
     return ListRooms(rooms=SqlAlchemyRoomRepository(session), projects=FacadeProjectReader(session))
+
+
+def get_summarize_rooms(session: SessionDep) -> SummarizeRooms:
+    return SummarizeRooms(installations=FacadeInstallationSummaryReader(session))
 
 
 def get_update_room_spec(session: SessionDep, uow: UnitOfWorkDep) -> UpdateRoomSpec:

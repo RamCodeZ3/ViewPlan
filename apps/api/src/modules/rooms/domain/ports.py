@@ -1,9 +1,10 @@
+from collections.abc import Iterable
 from typing import Protocol
 from uuid import UUID
 
 from shared.pagination import Page, PageRequest
 
-from .entities import Room
+from .entities import Room, RoomInstallationSummary
 
 
 class RoomRepository(Protocol):
@@ -18,6 +19,10 @@ class RoomRepository(Protocol):
 
 class ProjectReader(Protocol):
     async def exists(self, project_id: UUID) -> bool: ...
+
+
+class InstallationSummaryReader(Protocol):
+    async def summaries(self, room_ids: Iterable[UUID]) -> dict[UUID, RoomInstallationSummary]: ...
 
 
 class ModelUrlSigner(Protocol):

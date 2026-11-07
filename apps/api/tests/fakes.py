@@ -12,7 +12,7 @@ from modules.generation.domain.ports import RoomSnapshot
 from modules.installations.domain.entities import Installation
 from modules.installations.domain.errors import StaleInstallation
 from modules.projects.domain.entities import Project
-from modules.rooms.domain.entities import Room
+from modules.rooms.domain.entities import Room, RoomInstallationSummary
 from modules.rooms.domain.room_spec import RoomSpec
 from shared.events import EventPayload
 from shared.pagination import Cursor, Page, PageRequest
@@ -61,6 +61,17 @@ class FakeProjectReader:
 
     async def exists(self, project_id: UUID) -> bool:
         return project_id in self.existing
+
+
+class FakeInstallationSummaryReader:
+    def __init__(self, summaries: dict[UUID, RoomInstallationSummary] | None = None) -> None:
+        self.found = summaries or {}
+        self.calls: list[set[UUID]] = []
+
+    async def summaries(self, room_ids: Iterable[UUID]) -> dict[UUID, RoomInstallationSummary]:
+        ids = set(room_ids)
+        self.calls.append(ids)
+        return {room_id: self.found[room_id] for room_id in ids if room_id in self.found}
 
 
 class FakeRoomRepository:
@@ -252,6 +263,9 @@ class FakeInstallationRepository:
     async def get_by_room(self, room_id: UUID) -> Installation | None:
         installation = self.items.get(room_id)
         return replace(installation) if installation else None
+
+    async def list_by_rooms(self, room_ids: Iterable[UUID]) -> list[Installation]:
+        return [replace(self.items[room_id]) for room_id in room_ids if room_id in self.items]
 
     async def add(self, installation: Installation) -> None:
         if installation.room_id in self.items:

@@ -15,12 +15,18 @@ from modules.rooms.application.use_cases import (
     GetRoom,
     ListRooms,
     StartRoomGeneration,
+    SummarizeRooms,
     UpdateRoomSpec,
 )
-from modules.rooms.domain.entities import RoomStatus
+from modules.rooms.domain.entities import Room, RoomInstallationSummary, RoomStatus
 from modules.rooms.domain.errors import ProjectNotFound, RoomNotFound
 from shared.pagination import PageRequest
-from tests.fakes import FakeProjectReader, FakeRoomRepository, FakeUnitOfWork
+from tests.fakes import (
+    FakeInstallationSummaryReader,
+    FakeProjectReader,
+    FakeRoomRepository,
+    FakeUnitOfWork,
+)
 from tests.specs import sample_spec
 
 
@@ -119,3 +125,24 @@ async def test_status_changes_on_missing_room_raise(
 ) -> None:
     with pytest.raises(RoomNotFound):
         await use_case(FakeRoomRepository(), FakeUnitOfWork()).execute(uuid4())
+
+
+async def test_summarize_rooms_fills_rooms_without_installation() -> None:
+    project_id = uuid4()
+    furnished, empty = Room.create(project_id, "A"), Room.create(project_id, "B")
+    reader = FakeInstallationSummaryReader(
+        {furnished.id: RoomInstallationSummary(device_count=3, cable_length=12.5)}
+    )
+
+    summaries = await SummarizeRooms(reader).execute([furnished, empty])
+
+    assert summaries[furnished.id] == RoomInstallationSummary(device_count=3, cable_length=12.5)
+    assert summaries[empty.id] == RoomInstallationSummary()
+    assert reader.calls == [{furnished.id, empty.id}]
+
+
+async def test_summarize_no_rooms_skips_the_reader() -> None:
+    reader = FakeInstallationSummaryReader()
+
+    assert await SummarizeRooms(reader).execute([]) == {}
+    assert reader.calls == []

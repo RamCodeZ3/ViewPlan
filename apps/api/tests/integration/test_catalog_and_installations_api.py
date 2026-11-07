@@ -1,5 +1,6 @@
 from typing import Any
 
+import pytest
 from httpx import AsyncClient
 
 from core.database import SqlAlchemyUnitOfWork, get_session_factory
@@ -83,6 +84,20 @@ async def test_installation_versioned_save_and_load(client: AsyncClient) -> None
     stale = await client.put(f"/rooms/{room_id}/installation", json={"scene": SCENE, "version": 1})
     assert stale.status_code == 409
     assert stale.json()["code"] == "stale_installation"
+
+
+async def test_room_reports_device_count_and_cable_length(client: AsyncClient) -> None:
+    await _seed_catalog()
+    room_id = await _room(client)
+    saved = await client.put(f"/rooms/{room_id}/installation", json={"scene": SCENE, "version": 0})
+    assert saved.status_code == 200, saved.text
+
+    room = (await client.get(f"/rooms/{room_id}")).json()
+    listed = (await client.get(f"/projects/{room['projectId']}/rooms")).json()["items"][0]
+
+    for payload in (room, listed):
+        assert payload["deviceCount"] == 2
+        assert payload["cableLength"] == pytest.approx(0.224)
 
 
 async def test_concurrent_first_save_conflicts(client: AsyncClient) -> None:

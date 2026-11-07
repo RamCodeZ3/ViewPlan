@@ -425,9 +425,9 @@ Mockup: `mockups/proyectos.png`.
 
 - Last tile: `Nueva sala` (dashed blue) → `POST /projects/{id}/rooms` with a default name, then the
   generate route.
-- The mockup also shows camera count and cable length on ready cards and the generation
-  error on failed cards. Those are not in the current room response; show only what the API returns
-  until open question 2 is settled.
+- Ready cards also show `{deviceCount} cámaras` and the cable total (`cableLength`, one decimal,
+  `15.2 m`) from `RoomResponse`. The generation error on failed cards is not in the room response;
+  show the generic failed copy until it is.
 
 ---
 
@@ -472,18 +472,14 @@ Each item is one PR that leaves the app working. Do not skip phase gates.
 
 ---
 
-## 10. Decisions and open questions
+## 10. Decisions
 
 Decided (2026-11-07):
 
 1. **Approving an edited spec**: `approve` accepts an optional `{ spec }` body (5.3).
+2. **Room card summary**: `RoomResponse` includes `deviceCount` and `cableLength` (meters,
+   summed over every cable path of the room installation). Last generation status/error is not added.
 3. **Rotation**: pan = Y, tilt = X, roll = Z, Euler order `YXZ`, degrees.
 4. **Catalog types**: `camera`, `enclosure`, `conduit`, `rack`; `Gabinetes` = `enclosure` + `rack`.
 5. **Owner id**: `NEXT_PUBLIC_OWNER_ID` for the MVP.
 6. **Limits**: keep the server defaults, 8 images per generation and 10 MB per image.
-
-Open:
-
-2. **Room card summary.** Should `RoomResponse` include `deviceCount`, `cableLength` and the last
-   generation status/error, or does the projects screen stay minimal?
-

@@ -13,6 +13,12 @@ class RoomStatus(StrEnum):
     FAILED = "failed"
 
 
+@dataclass(frozen=True, slots=True)
+class RoomInstallationSummary:
+    device_count: int = 0
+    cable_length: float = 0.0
+
+
 @dataclass(slots=True)
 class Room:
     id: UUID

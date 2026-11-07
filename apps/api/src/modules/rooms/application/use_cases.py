@@ -1,12 +1,13 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
 from shared.pagination import Page
 from shared.types import UnitOfWork
 
-from ..domain.entities import Room
+from ..domain.entities import Room, RoomInstallationSummary
 from ..domain.errors import ProjectNotFound, RoomNotFound
-from ..domain.ports import ProjectReader, RoomRepository
+from ..domain.ports import InstallationSummaryReader, ProjectReader, RoomRepository
 from .commands import (
     CompleteRoomGenerationCommand,
     CreateRoomCommand,
@@ -55,6 +56,17 @@ class ListRooms:
         if not await self.projects.exists(query.project_id):
             raise ProjectNotFound(query.project_id)
         return await self.rooms.list_by_project(query.project_id, query.page)
+
+
+@dataclass(frozen=True, slots=True)
+class SummarizeRooms:
+    installations: InstallationSummaryReader
+
+    async def execute(self, rooms: Sequence[Room]) -> dict[UUID, RoomInstallationSummary]:
+        if not rooms:
+            return {}
+        found = await self.installations.summaries(room.id for room in rooms)
+        return {room.id: found.get(room.id, RoomInstallationSummary()) for room in rooms}
 
 
 @dataclass(frozen=True, slots=True)

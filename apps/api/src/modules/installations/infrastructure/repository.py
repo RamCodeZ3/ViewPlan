@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from uuid import UUID
 
 from sqlalchemy import func, select, update
@@ -19,6 +20,12 @@ class SqlAlchemyInstallationRepository:
             select(InstallationModel).where(InstallationModel.room_id == room_id)
         )
         return to_entity(model) if model else None
+
+    async def list_by_rooms(self, room_ids: Iterable[UUID]) -> list[Installation]:
+        models = await self._session.scalars(
+            select(InstallationModel).where(InstallationModel.room_id.in_(list(room_ids)))
+        )
+        return [to_entity(model) for model in models]
 
     async def add(self, installation: Installation) -> None:
         model = to_model(installation)

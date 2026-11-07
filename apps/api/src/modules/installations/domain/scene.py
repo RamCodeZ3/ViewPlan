@@ -1,3 +1,5 @@
+import itertools
+import math
 from collections import Counter
 from typing import Annotated
 
@@ -33,6 +35,10 @@ class Cable(SceneModel):
     to: Id
     path: Annotated[list[Vector3], Field(min_length=2)]
 
+    @property
+    def length(self) -> float:
+        return sum(math.dist(start, end) for start, end in itertools.pairwise(self.path))
+
 
 def _duplicates(ids: list[str]) -> list[str]:
     return sorted(item for item, count in Counter(ids).items() if count > 1)
@@ -56,6 +62,10 @@ class Scene(SceneModel):
         if dangling:
             raise ValueError(f"Cables reference unknown devices: {dangling}")
         return self
+
+    @property
+    def cable_length(self) -> float:
+        return sum(cable.length for cable in self.cables)
 
     @property
     def catalog_ids(self) -> set[str]:

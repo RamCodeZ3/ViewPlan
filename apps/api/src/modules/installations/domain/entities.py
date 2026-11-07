@@ -5,6 +5,13 @@ from uuid import UUID, uuid4
 from .scene import Scene
 
 
+@dataclass(frozen=True, slots=True)
+class InstallationSummary:
+    room_id: UUID
+    device_count: int
+    cable_length: float
+
+
 @dataclass(slots=True)
 class Installation:
     id: UUID
@@ -21,6 +28,13 @@ class Installation:
     @property
     def is_persisted(self) -> bool:
         return self.version > 0
+
+    def summarize(self) -> InstallationSummary:
+        return InstallationSummary(
+            room_id=self.room_id,
+            device_count=len(self.scene.devices),
+            cable_length=round(self.scene.cable_length, 3),
+        )
 
     def replace_scene(self, scene: Scene) -> None:
         self.scene = scene

@@ -57,6 +57,8 @@ async def test_room_lifecycle(client: AsyncClient) -> None:
     assert created.status_code == 201
     assert room["status"] == "draft"
     assert room["spec"] is None
+    assert room["deviceCount"] == 0
+    assert room["cableLength"] == 0
 
     spec = load_fixture("valid/rectangular-room.json")
     patched = await client.patch(f"/rooms/{room['id']}/spec", json=spec)

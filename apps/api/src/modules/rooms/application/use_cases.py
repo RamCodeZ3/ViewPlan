@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -56,6 +56,18 @@ class ListRooms:
         if not await self.projects.exists(query.project_id):
             raise ProjectNotFound(query.project_id)
         return await self.rooms.list_by_project(query.project_id, query.page)
+
+
+@dataclass(frozen=True, slots=True)
+class CountRoomsByProject:
+    rooms: RoomRepository
+
+    async def execute(self, project_ids: Iterable[UUID]) -> dict[UUID, int]:
+        ids = set(project_ids)
+        if not ids:
+            return {}
+        counts = await self.rooms.count_by_projects(ids)
+        return {project_id: counts.get(project_id, 0) for project_id in ids}
 
 
 @dataclass(frozen=True, slots=True)

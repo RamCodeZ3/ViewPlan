@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -6,7 +7,7 @@ from shared.types import UnitOfWork
 
 from ..domain.entities import Project
 from ..domain.errors import ProjectNotFound
-from ..domain.ports import ProjectRepository
+from ..domain.ports import ProjectRepository, RoomCounter
 from .commands import CreateProjectCommand, ListProjectsQuery
 
 
@@ -47,3 +48,14 @@ class ProjectExists:
 
     async def execute(self, project_id: UUID) -> bool:
         return await self.projects.get(project_id) is not None
+
+
+@dataclass(frozen=True, slots=True)
+class CountProjectRooms:
+    rooms: RoomCounter
+
+    async def execute(self, projects: Sequence[Project]) -> dict[UUID, int]:
+        if not projects:
+            return {}
+        counts = await self.rooms.room_counts(project.id for project in projects)
+        return {project.id: counts.get(project.id, 0) for project in projects}

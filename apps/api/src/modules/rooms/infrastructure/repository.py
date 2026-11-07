@@ -1,6 +1,7 @@
+from collections.abc import Iterable
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import keyset_page, split_page
@@ -32,6 +33,14 @@ class SqlAlchemyRoomRepository:
         await self._session.flush()
         await self._session.refresh(model)
         room.updated_at = model.updated_at
+
+    async def count_by_projects(self, project_ids: Iterable[UUID]) -> dict[UUID, int]:
+        rows = await self._session.execute(
+            select(RoomModel.project_id, func.count())
+            .where(RoomModel.project_id.in_(list(project_ids)))
+            .group_by(RoomModel.project_id)
+        )
+        return {project_id: count for project_id, count in rows.tuples()}
 
     async def list_by_project(self, project_id: UUID, page: PageRequest) -> Page[Room]:
         statement = keyset_page(

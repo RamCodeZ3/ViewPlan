@@ -10,6 +10,7 @@ from modules.rooms.application.commands import (
 )
 from modules.rooms.application.use_cases import (
     CompleteRoomGeneration,
+    CountRoomsByProject,
     CreateRoom,
     FailRoomGeneration,
     GetRoom,
@@ -146,3 +147,14 @@ async def test_summarize_no_rooms_skips_the_reader() -> None:
 
     assert await SummarizeRooms(reader).execute([]) == {}
     assert reader.calls == []
+
+
+async def test_count_rooms_by_project_includes_empty_projects() -> None:
+    rooms = FakeRoomRepository()
+    project_id, empty_project_id = uuid4(), uuid4()
+    for name in ("A", "B"):
+        await rooms.add(Room.create(project_id, name))
+
+    counts = await CountRoomsByProject(rooms).execute([project_id, empty_project_id])
+
+    assert counts == {project_id: 2, empty_project_id: 0}

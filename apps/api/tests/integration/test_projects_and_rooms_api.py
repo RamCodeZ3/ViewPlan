@@ -30,6 +30,7 @@ async def test_create_and_list_projects_with_cursor(client: AsyncClient) -> None
     assert [p["name"] for p in second["items"]] == ["p0"]
     assert second["nextCursor"] is None
     assert first["items"][0]["ownerId"] == "owner-1"
+    assert first["items"][0]["roomCount"] == 0
 
 
 async def test_owner_header_is_required(client: AsyncClient) -> None:
@@ -71,6 +72,9 @@ async def test_room_lifecycle(client: AsyncClient) -> None:
 
     listed = (await client.get(f"/projects/{project_id}/rooms")).json()
     assert [r["id"] for r in listed["items"]] == [room["id"]]
+
+    project = (await client.get(f"/projects/{project_id}")).json()
+    assert project["roomCount"] == 1
 
 
 async def test_invalid_spec_is_rejected(client: AsyncClient) -> None:

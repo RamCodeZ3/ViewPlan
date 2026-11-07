@@ -55,6 +55,16 @@ class FakeProjectRepository:
         return paginate(owned, page, _cursor)
 
 
+class FakeRoomCounter:
+    def __init__(self, counts: dict[UUID, int] | None = None) -> None:
+        self.counts = counts or {}
+        self.calls = 0
+
+    async def room_counts(self, project_ids: Iterable[UUID]) -> dict[UUID, int]:
+        self.calls += 1
+        return {pid: self.counts[pid] for pid in project_ids if pid in self.counts}
+
+
 class FakeProjectReader:
     def __init__(self, *existing: UUID) -> None:
         self.existing = set(existing)
@@ -91,6 +101,14 @@ class FakeRoomRepository:
     async def list_by_project(self, project_id: UUID, page: PageRequest) -> Page[Room]:
         rooms = [r for r in self.items.values() if r.project_id == project_id]
         return paginate(rooms, page, _cursor)
+
+    async def count_by_projects(self, project_ids: Iterable[UUID]) -> dict[UUID, int]:
+        ids = set(project_ids)
+        counts: dict[UUID, int] = {}
+        for room in self.items.values():
+            if room.project_id in ids:
+                counts[room.project_id] = counts.get(room.project_id, 0) + 1
+        return counts
 
 
 @dataclass

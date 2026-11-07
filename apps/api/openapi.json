@@ -705,6 +705,10 @@
             "title": "Ownerid",
             "type": "string"
           },
+          "roomCount": {
+            "title": "Roomcount",
+            "type": "integer"
+          },
           "updatedAt": {
             "format": "date-time",
             "title": "Updatedat",
@@ -715,6 +719,7 @@
           "id",
           "name",
           "ownerId",
+          "roomCount",
           "createdAt",
           "updatedAt"
         ],

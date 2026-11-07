@@ -36,6 +36,17 @@ def ai_enabled(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     config.get_settings.cache_clear()
 
 
+@pytest.fixture
+def ai_disabled(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    # Ignore the developer's .env so a locally configured key cannot leak into the test.
+    monkeypatch.setitem(config.Settings.model_config, "env_file", None)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    config.get_settings.cache_clear()
+    yield
+    monkeypatch.undo()
+    config.get_settings.cache_clear()
+
+
 async def _run_pipeline(generation_id: UUID, services: Services) -> None:
     async with get_session_factory()() as session:
         tracker = GenerationTracker(
@@ -174,7 +185,7 @@ async def test_spec_generation_enqueues_build(client: AsyncClient, services: Ser
     ],
 )
 async def test_bad_generation_requests(
-    client: AsyncClient, kwargs: dict[str, object], code: str
+    client: AsyncClient, kwargs: dict[str, object], code: str, ai_disabled: None
 ) -> None:
     room_id = await _room(client)
 

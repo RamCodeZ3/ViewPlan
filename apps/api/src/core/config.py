@@ -51,6 +51,13 @@ class Settings(BaseSettings):
     max_image_bytes: int = Field(default=10 * 1024 * 1024, ge=1)
     presigned_url_ttl_seconds: int = Field(default=3600, ge=60)
 
+    @field_validator("gemini_api_key", mode="before")
+    @classmethod
+    def blank_key_is_missing(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     @field_validator("gemini_models", mode="before")
     @classmethod
     def split_model_list(cls, value: object) -> object:

@@ -50,7 +50,7 @@ This is an **MVP**. Optimize for a clean, scalable architecture, not for feature
 | Layer | Choice |
 |---|---|
 | Monorepo | pnpm workspaces, Turborepo |
-| Frontend | Next.js (App Router), TypeScript strict, Redux Toolkit, RTK Query, three.js, @react-three/fiber |
+| Frontend | Next.js (App Router), TypeScript strict, Tailwind CSS v4, Redux Toolkit, RTK Query, three.js, @react-three/fiber |
 | Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic |
 | Queue | Redis, ARQ |
 | Database | PostgreSQL 16 (JSONB for specs and scenes) |
@@ -612,6 +612,10 @@ Notes:
 - `installations.scene` is one document per room. The editor loads and saves it whole.
 - Use optimistic concurrency on `installations.version`. A stale save returns `409`.
 - Store object keys, not URLs. Generate presigned URLs on read.
+- Device `rotation` is `[x, y, z]` Euler angles in degrees applied in `YXZ` order:
+  pan = Y, tilt = X, roll = Z.
+- Devices are always mounted on a room surface. Their position never floats in the air and the
+  device body never crosses the surface it is mounted on (see `docs/ui/UI_SPEC.md` 4.3).
 
 ### 10.1 Scene document
 
@@ -669,7 +673,8 @@ PATCH  /rooms/{roomId}/spec                 (body: full RoomSpec, replaces it)
 
 POST   /rooms/{roomId}/generations          → 202 { generationId, status }
 GET    /generations/{generationId}
-POST   /generations/{generationId}/approve  (awaiting_review → queued, enqueues the build)
+POST   /generations/{generationId}/approve  (awaiting_review → queued, enqueues the build;
+                                             optional body { spec } replaces the room spec first)
 GET    /generations/{generationId}/events   → SSE
 
 GET    /catalog?type=camera
@@ -707,6 +712,8 @@ packages/scene-engine/src/
 │   ├── sample-grid.ts
 │   ├── compute-coverage.ts
 │   └── blind-spots.ts
+├── mounting/
+│   └── constrain-to-surface.ts
 ├── cabling/
 │   ├── build-grid.ts
 │   ├── route-cable.ts
@@ -816,6 +823,10 @@ Rules:
 - Server data goes through RTK Query using `@sim/api-client`. Local editor state goes in slices.
 - Redux holds plain JSON: device configs, selection ids, active tool. Three.js objects live in refs or in the scene graph, rebuilt from state.
 - Heavy canvases are loaded with `next/dynamic` and `ssr: false`.
+- Look, layout, copy and interactions are defined in `docs/ui/UI_SPEC.md`, with visual targets in
+  `docs/ui/mockups/`. Use the tokens in `shared/ui/tokens.css`; never hardcode colors.
+- Styling uses Tailwind CSS v4. `shared/ui/tokens.css` declares the design tokens as the Tailwind
+  `@theme`, so utilities like `bg-surface` or `text-text-muted` map to them. No other CSS framework.
 
 `store/index.ts`
 

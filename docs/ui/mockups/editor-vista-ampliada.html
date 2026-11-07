@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Editor de escena</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#1A1B1E}
+a{color:#6EA8FF}a:hover{color:#9CC3FF}
+button,input{font:inherit}
+button{cursor:pointer}
+input[type=range]{accent-color:#3B82F6}
+</style>
+</head>
+<body>
+
+
+<div style="min-height: 100vh; display: flex; flex-direction: column; background: #1A1B1E; color: #E8E9EB; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 10px 20px; background: #222428; border-bottom: 1px solid #34373D">
+<div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" fill="#2563EB"></rect><path d="M7 11.5 L17 8.5 L19.5 13 L9.5 16 Z" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"></path><path d="M12.5 15.5 L13.5 20 H8" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="21" cy="8" r="2" fill="#FFA94D"></circle></svg>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 16px; letter-spacing: -0.01em">Security Cam Sim</span>
+</div>
+<nav aria-label="Ruta" style="display: flex; align-items: center; gap: 8px; color: #A8ADB5; font-size: 13px">
+<a href="proyectos.html" style="color: #A8ADB5; text-decoration: none">Proyectos</a>
+<span aria-hidden="true">/</span>
+<a href="proyectos.html" style="color: #A8ADB5; text-decoration: none">Bodega Central</a>
+<span aria-hidden="true">/</span>
+<span style="color: #E8E9EB; font-weight: 500">Oficina principal</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; padding: 3px 9px; border-radius: 999px; background: rgba(59,130,246,0.16); color: #8DBBFF; font-size: 12px; font-weight: 500"><span style="width: 6px; height: 6px; border-radius: 50%; background: #6EA8FF"></span>Sala lista</span>
+</nav>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="color: #9CA1A9; font-size: 12px; font-family: 'JetBrains Mono', monospace">Guardado · v12</span>
+<a href="generacion.html" style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #3E4249; background: #2A2D32; color: #E8E9EB; text-decoration: none; font-size: 13px; font-weight: 500">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"></path><path d="M21 4v5h-5"></path></svg>Regenerar sala</a>
+<button type="button" style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 8px; border: 0; background: #2563EB; color: #FFFFFF; font-size: 13px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"></path><path d="M8 3v5h7V3"></path><path d="M8 21v-7h8v7"></path></svg>Guardar escena</button>
+</div>
+</header>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch; min-height: 0">
+
+<aside aria-label="Navegación y catálogo" style="flex: 1 1 260px; max-width: 300px; display: flex; flex-direction: column; gap: 22px; padding: 16px; background: #222428; border-right: 1px solid #34373D; box-sizing: border-box">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9CA1A9">Navegación</span>
+<div role="group" aria-label="Modo de navegación" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<button type="button" aria-pressed="true" style="height: 60px; border-radius: 8px; border: 1px solid #3B82F6; background: rgba(59,130,246,0.18); color: #8DBBFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"></rect><path d="M12 7v3"></path></svg>Orbitar</button>
+<button type="button" aria-pressed="false" style="height: 60px; border-radius: 8px; border: 1px solid #3E4249; background: #2A2D32; color: #C9CDD3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5M11 8v6M8 11h6"></path></svg>Ampliar</button>
+<button type="button" aria-pressed="false" style="height: 60px; border-radius: 8px; border: 1px solid #3E4249; background: #2A2D32; color: #C9CDD3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"></path></svg>Desplazar</button>
+</div>
+<span style="font-size: 12px; color: #9CA1A9">Rueda: ampliar · clic derecho: desplazar</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9CA1A9">Catálogo</span>
+<div role="tablist" aria-label="Tipo de dispositivo" style="display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: #1A1B1E">
+<button type="button" role="tab" aria-selected="true" style="flex: 1; height: 32px; border: 0; border-radius: 6px; background: #34373D; color: #E8E9EB; font-size: 12px; font-weight: 500">Cámaras</button>
+<button type="button" role="tab" aria-selected="false" style="flex: 1; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #A8ADB5; font-size: 12px">Gabinetes</button>
+<button type="button" role="tab" aria-selected="false" style="flex: 1; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #A8ADB5; font-size: 12px">Conductos</button>
+</div>
+<label style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid #3E4249; background: #1A1B1E; color: #9CA1A9">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Buscar en el catálogo</span>
+<input type="search" placeholder="Buscar modelo" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #E8E9EB; font-size: 13px">
+</label>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button type="button" style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px; border: 1px solid #3E4249; background: #2A2D32; color: #E8E9EB; text-align: left">
+<span style="flex: none; width: 44px; height: 44px; border-radius: 8px; background: #1F2125; display: flex; align-items: center; justify-content: center; color: #6EA8FF"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9h18"></path><path d="M5 9a7 7 0 0 0 14 0"></path><circle cx="12" cy="12" r="2.5"></circle></svg></span>
+<span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<span style="font-weight: 600; font-size: 13px">Domo 4MP</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8ADB5">100°×56° · 15 m</span>
+</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px; border: 1px solid #3E4249; background: #2A2D32; color: #E8E9EB; text-align: left">
+<span style="flex: none; width: 44px; height: 44px; border-radius: 8px; background: #1F2125; display: flex; align-items: center; justify-content: center; color: #6EA8FF"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="14" height="7" rx="2"></rect><path d="M17 10l4-1.5v6L17 13"></path><path d="M8 15v4h-3"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<span style="font-weight: 600; font-size: 13px">Bala 8MP</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8ADB5">[FOV] · [ALCANCE]</span>
+</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px; border: 1px solid #3E4249; background: #2A2D32; color: #E8E9EB; text-align: left">
+<span style="flex: none; width: 44px; height: 44px; border-radius: 8px; background: #1F2125; display: flex; align-items: center; justify-content: center; color: #6EA8FF"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="13" r="6"></circle><circle cx="12" cy="13" r="2.5"></circle><path d="M8 4h8"></path><path d="M12 4v3"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<span style="font-weight: 600; font-size: 13px">PTZ</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8ADB5">[FOV] · [ALCANCE]</span>
+</span>
+</button>
+</div>
+<span style="font-size: 12px; color: #9CA1A9">Arrastra un modelo a la sala para colocarlo.</span>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 16px; box-sizing: border-box">
+
+<div style="position: relative; flex: 1; min-height: 560px; border-radius: 12px; border: 1px solid #34373D; background: #17181B; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 48px 16px 16px; box-sizing: border-box">
+
+<div style="position: absolute; left: 14px; top: 12px; right: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<span style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(34,36,40,0.9); border: 1px solid #34373D; font-size: 12px; color: #A8ADB5">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6EA8FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v.5M12 11v5"></path></svg>
+Arrastra un dispositivo a la sala · clic en una cámara para ver su vista</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9CA1A9">5.00 × 4.00 × 2.70 m</span>
+</div>
+
+<div style="position: relative; width: 100%; max-width: 900px">
+<svg viewBox="0 0 800 490" role="img" aria-label="Modelo 3D de la sala con dos cámaras en el techo, una mesa, un rack y el cableado" style="display: block; width: 100%; height: auto">
+<defs>
+<linearGradient id="ed-wall-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2E34"></stop><stop offset="1" stop-color="#24272C"></stop></linearGradient>
+<linearGradient id="ed-wall-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#32363D"></stop><stop offset="1" stop-color="#2B2F35"></stop></linearGradient>
+</defs>
+<polygon points="380,230 660,340 420,444 140,334" fill="#202328"></polygon>
+<g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1">
+<line x1="320" y1="256" x2="600" y2="366"></line>
+<line x1="260" y1="282" x2="540" y2="392"></line>
+<line x1="200" y1="308" x2="480" y2="418"></line>
+<line x1="436" y1="252" x2="196" y2="356"></line>
+<line x1="492" y1="274" x2="252" y2="378"></line>
+<line x1="548" y1="296" x2="308" y2="400"></line>
+<line x1="604" y1="318" x2="364" y2="422"></line>
+</g>
+<polygon points="380,230 140,334 140,145 380,41" fill="url(#ed-wall-l)"></polygon>
+<polygon points="380,230 660,340 660,151 380,41" fill="url(#ed-wall-r)"></polygon>
+<line x1="380" y1="41" x2="380" y2="230" stroke="#4A4F57" stroke-width="1"></line>
+<polyline points="140,145 380,41 660,151" fill="none" stroke="#8A9099" stroke-width="3" stroke-linejoin="round"></polyline>
+<polygon points="520,222 604,255 604,171 520,138" fill="#1B1E23" stroke="#9CA1A9" stroke-width="1.2"></polygon>
+<line x1="562" y1="155" x2="562" y2="238" stroke="#9CA1A9" stroke-width="1"></line>
+
+<g opacity="1">
+<polygon points="431.2,309.6 528.8,387.6 347.6,410.6 256,330" fill="#3B82F6" fill-opacity="0.16" stroke="#6EA8FF" stroke-opacity="0.6" stroke-width="1"></polygon>
+<g stroke="#6EA8FF" stroke-opacity="0.45" stroke-width="1"><line x1="379.6" y1="66.8" x2="431.2" y2="309.6"></line><line x1="379.6" y1="66.8" x2="528.8" y2="387.6"></line><line x1="379.6" y1="66.8" x2="347.6" y2="410.6"></line><line x1="379.6" y1="66.8" x2="256" y2="330"></line></g>
+</g>
+<g opacity="0">
+<polygon points="409.6,291.2 532.8,339.6 297.6,386 244.8,325.6" fill="#3B82F6" fill-opacity="0.16" stroke="#6EA8FF" stroke-opacity="0.6" stroke-width="1"></polygon>
+<g stroke="#6EA8FF" stroke-opacity="0.45" stroke-width="1"><line x1="631.6" y1="165.8" x2="409.6" y2="291.2"></line><line x1="631.6" y1="165.8" x2="532.8" y2="339.6"></line><line x1="631.6" y1="165.8" x2="297.6" y2="386"></line><line x1="631.6" y1="165.8" x2="244.8" y2="325.6"></line></g>
+</g>
+
+<polygon points="344.4,257.7 411.6,284.1 411.6,336.6 344.4,310.2" fill="#30343B"></polygon>
+<polygon points="411.6,284.1 459.6,263.3 459.6,315.8 411.6,336.6" fill="#3A3E46"></polygon>
+<polygon points="392.4,236.9 459.6,263.3 411.6,284.1 344.4,257.7" fill="#4A4F57" stroke="#6B717B" stroke-width="1"></polygon>
+
+<polygon points="210.4,252 180.4,265 180.4,335 210.4,322" fill="#3A2A14" stroke="#FFA94D" stroke-width="1"></polygon>
+<polygon points="180.4,265 158,256.2 158,326.2 180.4,335" fill="#2E2212" stroke="#FFA94D" stroke-width="1"></polygon>
+<polygon points="188,243.2 210.4,252 180.4,265 158,256.2" fill="#4A3519" stroke="#FFA94D" stroke-width="1"></polygon>
+<text x="196" y="352" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#FFC27D">Rack</text>
+
+<polyline points="631.6,165.8 637.6,149.2 380,48 374,50.6" fill="none" stroke="#FFA94D" stroke-width="2.5" stroke-dasharray="7 4" stroke-linejoin="round"></polyline>
+<polyline points="379.6,66.8 374,50.6 173,137.7 173,249.7" fill="none" stroke="#FFA94D" stroke-width="2.5" stroke-dasharray="7 4" stroke-linejoin="round"></polyline>
+<rect x="232" y="100" width="74" height="20" rx="10" fill="#3A2A14"></rect>
+<text x="269" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FFC27D">K1 · 5.3 m</text>
+<rect x="490" y="78" width="74" height="20" rx="10" fill="#3A2A14"></rect>
+<text x="527" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FFC27D">K2 · 9.9 m</text>
+
+<polygon points="660,340 420,444 420,430 660,326" fill="#3A3E46"></polygon>
+<polygon points="420,444 257.6,380.2 257.6,366.2 420,430" fill="#3A3E46"></polygon>
+<polygon points="207.2,360.4 140,334 140,320 207.2,346.4" fill="#3A3E46"></polygon>
+<polyline points="660,326 420,430 257.6,366.2" fill="none" stroke="#8A9099" stroke-width="1.5"></polyline>
+<line x1="207.2" y1="346.4" x2="140" y2="320" stroke="#8A9099" stroke-width="1.5"></line>
+<text x="232" y="398" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#9CA1A9">Puerta</text>
+</svg>
+
+<button type="button" aria-label="Seleccionar la cámara C1 y abrir su vista" aria-pressed="true" style="position: absolute; left: 47.45%; top: 13.63%; transform: translate(-50%, -50%); height: 36px; padding: 0 12px 0 9px; display: flex; align-items: center; gap: 6px; border-radius: 999px; border: 2px solid #6EA8FF; background: #2563EB; color: #FFFFFF; font-size: 12px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,0.45)">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 9h18"></path><path d="M5 9a7 7 0 0 0 14 0"></path></svg>C1</button>
+<button type="button" aria-label="Seleccionar la cámara C2 y abrir su vista" aria-pressed="false" style="position: absolute; left: 78.95%; top: 33.84%; transform: translate(-50%, -50%); height: 36px; padding: 0 12px 0 9px; display: flex; align-items: center; gap: 6px; border-radius: 999px; border: 2px solid #6EA8FF; background: #1F2125; color: #8DBBFF; font-size: 12px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,0.45)">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 9h18"></path><path d="M5 9a7 7 0 0 0 14 0"></path></svg>C2</button>
+</div>
+
+
+
+
+<div role="dialog" aria-label="Vista de la cámara a pantalla completa" style="position: absolute; inset: 0; display: flex; flex-direction: column; background: #1F2125; z-index: 2">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid #34373D">
+<span style="display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #FF5A5A"></span>Vista · C1 · Domo 4MP
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 400; color: #A8ADB5">pan 45° · tilt -20° · FOV 100°</span></span>
+<span style="display: flex; gap: 2px">
+<button type="button" aria-label="Volver a ventana flotante" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: #C9CDD3; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"></path></svg></button>
+<button type="button" aria-label="Cerrar la vista" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: #C9CDD3; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</span>
+</div>
+<div style="flex: 1; min-height: 0; position: relative">
+<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Imagen simulada desde la cámara seleccionada" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #1B1D21">
+<g opacity="1">
+<polygon points="0,0 170,36 320,0" fill="#1F2227"></polygon>
+<polygon points="0,0 170,36 170,118 0,170" fill="#2B2F36"></polygon>
+<polygon points="320,0 170,36 170,118 320,170" fill="#32363D"></polygon>
+<polygon points="0,170 170,118 320,170" fill="#25282E"></polygon>
+<polygon points="34,70 72,64 72,140 34,152" fill="#1B1D21" stroke="#9CA1A9" stroke-width="1"></polygon>
+<polygon points="80,132 150,124 182,136 108,146" fill="#4A4F57" stroke="#6B717B" stroke-width="1"></polygon>
+<polygon points="80,132 108,146 108,154 80,140" fill="#2E3238"></polygon>
+<polygon points="108,146 182,136 182,144 108,154" fill="#353940"></polygon>
+<line x1="170" y1="36" x2="170" y2="118" stroke="#4A4F57" stroke-width="1"></line>
+</g>
+<g opacity="0">
+<polygon points="0,0 140,30 320,0" fill="#1F2227"></polygon>
+<polygon points="0,0 140,30 140,124 0,170" fill="#32363D"></polygon>
+<polygon points="320,0 140,30 140,124 320,170" fill="#2B2F36"></polygon>
+<polygon points="0,170 140,124 320,170" fill="#25282E"></polygon>
+<polygon points="196,84 236,90 236,152 196,140" fill="#3A2A14" stroke="#FFA94D" stroke-width="1"></polygon>
+<polygon points="150,140 222,148 196,160 128,150" fill="#4A4F57" stroke="#6B717B" stroke-width="1"></polygon>
+<line x1="140" y1="30" x2="140" y2="124" stroke="#4A4F57" stroke-width="1"></line>
+</g>
+<path d="M150 85h20M160 75v20" stroke="#6EA8FF" stroke-width="0.8"></path>
+</svg>
+</div>
+</div>
+
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: #222428; border: 1px solid #34373D">
+<span style="font-size: 12px; color: #A8ADB5">Cable estimado</span>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600; color: #FFB86B">15.2 m</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8ADB5">2 tramos · al rack</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: #222428; border: 1px solid #34373D">
+<span style="font-size: 12px; color: #A8ADB5">Dispositivos</span>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600">2 cámaras</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8ADB5">1 rack · 0 conductos</span>
+</div>
+</div>
+</main>
+
+<aside aria-label="Propiedades del dispositivo" style="flex: 1 1 280px; max-width: 320px; display: flex; flex-direction: column; gap: 20px; padding: 16px; background: #222428; border-left: 1px solid #34373D; box-sizing: border-box">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9CA1A9">Seleccionado</span>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">C1 · Domo 4MP</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8ADB5">cam-dome-01</span>
+</div>
+<span style="padding: 3px 8px; border-radius: 999px; background: rgba(59,130,246,0.16); color: #8DBBFF; font-size: 11px; font-weight: 600">Cámara</span>
+</div>
+
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: #C9CDD3">Posición (m)</legend>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #9CA1A9">X<input type="text" inputmode="decimal" value="0.10" style="height: 36px; padding: 0 8px; border-radius: 6px; border: 1px solid #3E4249; background: #1A1B1E; color: #E8E9EB; font-family: 'JetBrains Mono', monospace; font-size: 13px; box-sizing: border-box; width: 100%"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #9CA1A9">Altura<input type="text" inputmode="decimal" value="2.40" style="height: 36px; padding: 0 8px; border-radius: 6px; border: 1px solid #3E4249; background: #1A1B1E; color: #E8E9EB; font-family: 'JetBrains Mono', monospace; font-size: 13px; box-sizing: border-box; width: 100%"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #9CA1A9">Z<input type="text" inputmode="decimal" value="0.10" style="height: 36px; padding: 0 8px; border-radius: 6px; border: 1px solid #3E4249; background: #1A1B1E; color: #E8E9EB; font-family: 'JetBrains Mono', monospace; font-size: 13px; box-sizing: border-box; width: 100%"></label>
+</div>
+</fieldset>
+
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: #C9CDD3">Orientación (°)</legend>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #9CA1A9">Roll<input type="text" inputmode="decimal" value="0" style="height: 36px; padding: 0 8px; border-radius: 6px; border: 1px solid #3E4249; background: #1A1B1E; color: #E8E9EB; font-family: 'JetBrains Mono', monospace; font-size: 13px; box-sizing: border-box; width: 100%"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #9CA1A9">Pan<input type="text" inputmode="decimal" value="45" style="height: 36px; padding: 0 8px; border-radius: 6px; border: 1px solid #3B82F6; background: #1A1B1E; color: #E8E9EB; font-family: 'JetBrains Mono', monospace; font-size: 13px; box-sizing: border-box; width: 100%"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #9CA1A9">Tilt<input type="text" inputmode="decimal" value="-20" style="height: 36px; padding: 0 8px; border-radius: 6px; border: 1px solid #3E4249; background: #1A1B1E; color: #E8E9EB; font-family: 'JetBrains Mono', monospace; font-size: 13px; box-sizing: border-box; width: 100%"></label>
+</div>
+</fieldset>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-weight: 600; color: #C9CDD3">
+<span style="display: flex; justify-content: space-between"><span>Campo de visión</span><span style="font-family: 'JetBrains Mono', monospace; font-weight: 400; color: #8DBBFF">100°</span></span>
+<input type="range" min="30" max="120" value="100" style="width: 100%">
+</label>
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-weight: 600; color: #C9CDD3">
+<span style="display: flex; justify-content: space-between"><span>Alcance útil</span><span style="font-family: 'JetBrains Mono', monospace; font-weight: 400; color: #8DBBFF">12 m</span></span>
+<input type="range" min="1" max="15" value="12" style="width: 100%">
+</label>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; color: #C9CDD3">Cableado</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #2A2215; border: 1px solid #5C4120">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; font-weight: 500; color: #FFC27D">K1 → Rack</span>
+<span style="font-size: 11px; color: #C9B49A">Por pared y techo · 2 giros</span>
+</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 500; color: #FFC27D">5.3 m</span>
+</div>
+<button type="button" style="height: 36px; border-radius: 8px; border: 1px dashed #8A6230; background: transparent; color: #FFB86B; font-size: 12px; font-weight: 500">Recalcular ruta</button>
+</div>
+
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+<button type="button" style="height: 40px; border-radius: 8px; border: 1px solid #3B82F6; background: rgba(59,130,246,0.12); color: #8DBBFF; font-size: 13px; font-weight: 600">Ver desde esta cámara</button>
+<button type="button" style="height: 40px; border-radius: 8px; border: 1px solid #7A3438; background: transparent; color: #FF8A8A; font-size: 13px; font-weight: 500">Eliminar dispositivo</button>
+</div>
+</aside>
+
+</div>
+</div>
+
+
+</body>
+</html>

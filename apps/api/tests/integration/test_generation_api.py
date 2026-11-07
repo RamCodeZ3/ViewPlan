@@ -104,6 +104,48 @@ async def test_review_flow_waits_for_approval(
     assert again.json()["code"] == "invalid_generation_state"
 
 
+async def test_approve_accepts_an_edited_spec(
+    client: AsyncClient, services: Services, ai_enabled: None
+) -> None:
+    room_id = await _room(client)
+    accepted = await client.post(
+        f"/rooms/{room_id}/generations",
+        files=[("images", JPEG)],
+        data={"referenceDescription": "door", "referenceMeters": "0.9", "review": "true"},
+    )
+    generation_id = UUID(accepted.json()["generationId"])
+    await _run_pipeline(generation_id, services)
+
+    edited = load_fixture("valid/minimal-triangle.json")
+    approved = await client.post(f"/generations/{generation_id}/approve", json={"spec": edited})
+
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "queued"
+    room = (await client.get(f"/rooms/{room_id}")).json()
+    assert [wall["id"] for wall in room["spec"]["walls"]] == [w["id"] for w in edited["walls"]]
+
+
+async def test_approve_rejects_an_invalid_edited_spec(
+    client: AsyncClient, services: Services, ai_enabled: None
+) -> None:
+    room_id = await _room(client)
+    accepted = await client.post(
+        f"/rooms/{room_id}/generations",
+        files=[("images", JPEG)],
+        data={"referenceDescription": "door", "referenceMeters": "0.9", "review": "true"},
+    )
+    generation_id = UUID(accepted.json()["generationId"])
+    await _run_pipeline(generation_id, services)
+
+    approved = await client.post(
+        f"/generations/{generation_id}/approve", json={"spec": {"version": 1, "walls": []}}
+    )
+
+    assert approved.status_code == 422
+    paused = (await client.get(f"/generations/{generation_id}")).json()
+    assert paused["status"] == "awaiting_review"
+
+
 async def test_spec_generation_enqueues_build(client: AsyncClient, services: Services) -> None:
     room_id = await _room(client)
 

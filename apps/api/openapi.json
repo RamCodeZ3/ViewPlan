@@ -1,6 +1,22 @@
 {
   "components": {
     "schemas": {
+      "ApproveGenerationRequest": {
+        "properties": {
+          "spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoomSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ApproveGenerationRequest",
+        "type": "object"
+      },
       "Body_start_generation_api_v1_rooms__room_id__generations_post": {
         "properties": {
           "images": {
@@ -1142,6 +1158,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveGenerationRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

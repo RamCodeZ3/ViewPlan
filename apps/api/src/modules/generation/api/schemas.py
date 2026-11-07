@@ -1,6 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
+from modules.rooms.domain.room_spec import RoomSpec
 from shared.schemas import ApiModel
 
 from ..domain.entities import Generation, GenerationStatus
@@ -9,6 +10,10 @@ from ..domain.entities import Generation, GenerationStatus
 class ReferenceMeasureResponse(ApiModel):
     description: str
     meters: float
+
+
+class ApproveGenerationRequest(ApiModel):
+    spec: RoomSpec | None = None
 
 
 class GenerationAccepted(ApiModel):

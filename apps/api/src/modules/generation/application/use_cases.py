@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from uuid import UUID, uuid4
 
+from modules.rooms.domain.room_spec import RoomSpec
 from shared.events import EventPayload, EventSubscriber
 
 from ..domain.entities import Generation, GenerationStatus
@@ -107,13 +108,15 @@ class ApproveGeneration:
     queue: JobQueue
     tracker: GenerationTracker
 
-    async def execute(self, generation_id: UUID) -> Generation:
+    async def execute(self, generation_id: UUID, spec: RoomSpec | None = None) -> Generation:
         generation = await load_generation(self.tracker.generations, generation_id)
         room = await self.rooms.find(generation.room_id)
-        if room is None or room.spec is None:
+        if room is None or (room.spec is None and spec is None):
             raise InvalidGenerationRequest("The room has no spec to build")
 
         generation.approve()
+        if spec is not None:
+            await self.rooms.replace_spec(generation.room_id, spec)
         await self.tracker.record(generation)
         await self.queue.enqueue_build(generation.id)
         return generation

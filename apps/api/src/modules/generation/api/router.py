@@ -24,7 +24,7 @@ from .dependencies import (
     get_watch_generation,
 )
 from .forms import read_images, read_reference, read_spec
-from .schemas import GenerationAccepted, GenerationResponse
+from .schemas import ApproveGenerationRequest, GenerationAccepted, GenerationResponse
 
 room_generations_router = APIRouter(prefix="/rooms/{room_id}/generations", tags=["generation"])
 router = APIRouter(prefix="/generations", tags=["generation"])
@@ -65,8 +65,10 @@ async def get_generation(
 async def approve_generation(
     generation_id: UUID,
     use_case: Annotated[ApproveGeneration, Depends(get_approve_generation)],
+    body: ApproveGenerationRequest | None = None,
 ) -> GenerationResponse:
-    return GenerationResponse.from_entity(await use_case.execute(generation_id))
+    spec = body.spec if body else None
+    return GenerationResponse.from_entity(await use_case.execute(generation_id, spec))
 
 
 @router.get(

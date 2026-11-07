@@ -150,6 +150,40 @@ async def test_approve_enqueues_build() -> None:
     assert h.queue.builds == [generation_id]
 
 
+async def test_approve_with_edited_spec_replaces_it_before_building() -> None:
+    h = Harness()
+    generation_id = await _awaiting_review(h)
+    edited = sample_spec().model_copy(update={"objects": []})
+
+    await ApproveGeneration(h.rooms, h.queue, h.tracker).execute(generation_id, edited)
+
+    assert h.rooms.specs[h.room_id] == edited
+    assert h.queue.builds == [generation_id]
+
+
+async def test_approve_with_edited_spec_fills_a_missing_spec() -> None:
+    h = Harness()
+    generation_id = await _awaiting_review(h)
+    h.rooms.specs[h.room_id] = None
+
+    await ApproveGeneration(h.rooms, h.queue, h.tracker).execute(generation_id, sample_spec())
+
+    assert h.rooms.specs[h.room_id] == sample_spec()
+
+
+async def test_approve_in_wrong_state_keeps_the_spec() -> None:
+    h = Harness()
+    generation_id = await _awaiting_review(h)
+    approve = ApproveGeneration(h.rooms, h.queue, h.tracker)
+    await approve.execute(generation_id)
+    original = h.rooms.specs[h.room_id]
+
+    with pytest.raises(InvalidGenerationTransition):
+        await approve.execute(generation_id, sample_spec().model_copy(update={"objects": []}))
+
+    assert h.rooms.specs[h.room_id] == original
+
+
 async def test_approve_twice_is_a_conflict() -> None:
     h = Harness()
     generation_id = await _awaiting_review(h)

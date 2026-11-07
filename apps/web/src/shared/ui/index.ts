@@ -9,6 +9,7 @@ export {
   type ButtonVariant,
 } from "./button";
 export { Checkbox, type CheckboxProps } from "./checkbox";
+export { Dialog, type DialogProps } from "./dialog";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./data-table";
 export {
   FloatingWindow,

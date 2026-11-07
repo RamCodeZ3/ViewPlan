@@ -13,3 +13,4 @@ __pycache__/
 !assets/catalog/**/*.glb
 claude/
 *.tsbuildinfo
+next-env.d.ts

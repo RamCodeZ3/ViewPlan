@@ -33,6 +33,10 @@ class GenerationReader(Protocol):
     async def get(self, generation_id: UUID) -> Generation | None: ...
 
 
+class LatestGenerationReader(Protocol):
+    async def latest_for_room(self, room_id: UUID) -> Generation | None: ...
+
+
 class GenerationRepository(GenerationReader, Protocol):
     async def add(self, generation: Generation) -> None: ...
 

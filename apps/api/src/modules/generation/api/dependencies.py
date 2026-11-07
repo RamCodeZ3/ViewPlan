@@ -11,6 +11,7 @@ from ..application.tracking import GenerationTracker
 from ..application.use_cases import (
     ApproveGeneration,
     GetGeneration,
+    GetLatestGeneration,
     StartGeneration,
     WatchGeneration,
 )
@@ -44,6 +45,10 @@ def get_start_generation(
 
 def get_get_generation(session: SessionDep) -> GetGeneration:
     return GetGeneration(generations=SqlAlchemyGenerationRepository(session))
+
+
+def get_latest_generation(session: SessionDep) -> GetLatestGeneration:
+    return GetLatestGeneration(generations=SqlAlchemyGenerationRepository(session))
 
 
 def get_approve_generation(

@@ -17,6 +17,15 @@ class SqlAlchemyGenerationRepository:
         model = await self._session.get(GenerationModel, generation_id)
         return to_entity(model) if model else None
 
+    async def latest_for_room(self, room_id: UUID) -> Generation | None:
+        model = await self._session.scalar(
+            select(GenerationModel)
+            .where(GenerationModel.room_id == room_id)
+            .order_by(GenerationModel.created_at.desc(), GenerationModel.id.desc())
+            .limit(1)
+        )
+        return to_entity(model) if model else None
+
     async def add(self, generation: Generation) -> None:
         self._session.add(to_model(generation))
         await self._session.flush()

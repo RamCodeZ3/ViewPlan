@@ -7,6 +7,7 @@ from modules.generation.application.tracking import GenerationTracker
 from modules.generation.application.use_cases import (
     ApproveGeneration,
     GetGeneration,
+    GetLatestGeneration,
     StartGeneration,
     WatchGeneration,
 )
@@ -21,6 +22,7 @@ from modules.generation.domain.errors import (
     InterpretationUnavailable,
     InvalidGenerationRequest,
     InvalidGenerationTransition,
+    RoomHasNoGeneration,
     RoomNotFound,
 )
 from modules.generation.domain.events import generation_channel
@@ -231,3 +233,19 @@ async def test_watch_missing_generation_raises() -> None:
     with pytest.raises(GenerationNotFound):
         async for _ in WatchGeneration(h.generations, h.events).execute(uuid4()):
             pass
+
+
+async def test_latest_generation_is_the_newest_of_the_room() -> None:
+    h = Harness()
+    older = await h.start().execute(h.command(images=[], reference=None, spec=sample_spec()))
+    newer = await h.start().execute(h.command(images=[], reference=None, spec=sample_spec()))
+    h.generations.items[older.id].created_at = newer.created_at.replace(year=2000)
+
+    latest = await GetLatestGeneration(h.generations).execute(h.room_id)
+
+    assert latest.id == newer.id
+
+
+async def test_latest_generation_of_a_room_without_any_raises() -> None:
+    with pytest.raises(RoomHasNoGeneration):
+        await GetLatestGeneration(FakeGenerationRepository()).execute(uuid4())

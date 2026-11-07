@@ -10,12 +10,14 @@ from ..domain.errors import (
     GenerationNotFound,
     InterpretationUnavailable,
     InvalidGenerationRequest,
+    RoomHasNoGeneration,
     RoomNotFound,
 )
 from ..domain.events import generation_channel, generation_event
 from ..domain.ports import (
     GenerationReader,
     JobQueue,
+    LatestGenerationReader,
     ObjectStorage,
     RoomGateway,
 )
@@ -92,6 +94,17 @@ class StartGeneration:
             await self.storage.put(key, image.data, image.content_type)
             keys.append(key)
         return keys
+
+
+@dataclass(frozen=True, slots=True)
+class GetLatestGeneration:
+    generations: LatestGenerationReader
+
+    async def execute(self, room_id: UUID) -> Generation:
+        generation = await self.generations.latest_for_room(room_id)
+        if generation is None:
+            raise RoomHasNoGeneration(room_id)
+        return generation
 
 
 @dataclass(frozen=True, slots=True)

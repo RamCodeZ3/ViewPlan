@@ -12,6 +12,7 @@ from ..application.commands import StartGenerationCommand
 from ..application.use_cases import (
     ApproveGeneration,
     GetGeneration,
+    GetLatestGeneration,
     StartGeneration,
     WatchGeneration,
 )
@@ -20,6 +21,7 @@ from .dependencies import (
     get_approve_generation,
     get_fresh_get_generation,
     get_get_generation,
+    get_latest_generation,
     get_start_generation,
     get_watch_generation,
 )
@@ -51,6 +53,14 @@ async def start_generation(
         )
     )
     return GenerationAccepted(generation_id=generation.id, status=generation.status)
+
+
+@room_generations_router.get("/latest")
+async def get_latest_room_generation(
+    room_id: UUID,
+    use_case: Annotated[GetLatestGeneration, Depends(get_latest_generation)],
+) -> GenerationResponse:
+    return GenerationResponse.from_entity(await use_case.execute(room_id))
 
 
 @router.get("/{generation_id}")

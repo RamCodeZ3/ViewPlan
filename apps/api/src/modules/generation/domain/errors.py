@@ -14,6 +14,13 @@ class GenerationNotFound(NotFoundError):
         super().__init__(f"Generation {generation_id} was not found")
 
 
+class RoomHasNoGeneration(NotFoundError):
+    code = "generation_not_found"
+
+    def __init__(self, room_id: UUID) -> None:
+        super().__init__(f"Room {room_id} has no generations yet")
+
+
 class RoomNotFound(NotFoundError):
     code = "room_not_found"
 

@@ -148,6 +148,11 @@ class FakeGenerationRepository:
         generation = self.items.get(generation_id)
         return replace(generation, image_keys=list(generation.image_keys)) if generation else None
 
+    async def latest_for_room(self, room_id: UUID) -> Generation | None:
+        owned = [g for g in self.items.values() if g.room_id == room_id]
+        latest = max(owned, key=lambda g: (g.created_at, str(g.id)), default=None)
+        return replace(latest) if latest else None
+
     async def add(self, generation: Generation) -> None:
         self.items[generation.id] = replace(generation)
 

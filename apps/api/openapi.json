@@ -1714,6 +1714,49 @@
         ]
       }
     },
+    "/api/v1/rooms/{room_id}/generations/latest": {
+      "get": {
+        "operationId": "get_latest_room_generation_api_v1_rooms__room_id__generations_latest_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Room Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Get Latest Room Generation",
+        "tags": [
+          "generation"
+        ]
+      }
+    },
     "/api/v1/rooms/{room_id}/installation": {
       "get": {
         "operationId": "get_installation_api_v1_rooms__room_id__installation_get",

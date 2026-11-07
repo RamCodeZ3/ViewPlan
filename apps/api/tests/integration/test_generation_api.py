@@ -157,6 +157,22 @@ async def test_approve_rejects_an_invalid_edited_spec(
     assert paused["status"] == "awaiting_review"
 
 
+async def test_latest_generation_of_a_room(client: AsyncClient, services: Services) -> None:
+    room_id = await _room(client)
+    missing = await client.get(f"/rooms/{room_id}/generations/latest")
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "generation_not_found"
+
+    accepted = await client.post(
+        f"/rooms/{room_id}/generations",
+        data={"spec": json.dumps(load_fixture("valid/rectangular-room.json"))},
+    )
+    latest = await client.get(f"/rooms/{room_id}/generations/latest")
+
+    assert latest.status_code == 200
+    assert latest.json()["id"] == accepted.json()["generationId"]
+
+
 async def test_spec_generation_enqueues_build(client: AsyncClient, services: Services) -> None:
     room_id = await _room(client)
 

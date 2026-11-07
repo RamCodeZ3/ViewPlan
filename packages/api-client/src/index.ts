@@ -17,6 +17,7 @@ export type CatalogItemResponse = Schemas["CatalogItemResponse"];
 export type CatalogItemType = Schemas["CatalogItemType"];
 export type GenerationResponse = Schemas["GenerationResponse"];
 export type GenerationStatus = Schemas["GenerationStatus"];
+export type GenerationAccepted = Schemas["GenerationAccepted"];
 export type InstallationResponse = Schemas["InstallationResponse"];
 export type SaveInstallationRequest = Schemas["SaveInstallationRequest"];
 export type ErrorBody = Schemas["ErrorBody"];

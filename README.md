@@ -1,10 +1,12 @@
-# Security Camera Simulator — backend
+# Security Camera Simulator
 
 Upload photos of a room, get a 3D model of it, then place cameras, enclosures and conduits to
-study coverage and cabling. This repository currently contains the **backend**: the FastAPI API,
-the Blender generation worker and the `RoomSpec` contract. See `AGENTS.md` for the architecture.
+study coverage and cabling. This repository contains the FastAPI API, the Blender generation worker,
+the `RoomSpec` contract and the Next.js web app. See `AGENTS.md` for the architecture and
+`docs/ui/UI_SPEC.md` for the UI.
 
 ```text
+apps/web             Next.js app (App Router, Tailwind CSS v4, Redux Toolkit)
 apps/api             FastAPI modular monolith (projects, rooms, generation, catalog, installations)
 apps/blender-worker  ARQ worker: Gemini interpretation + headless Blender build to .glb
 packages/room-spec   room-spec.schema.json (source of truth) and shared fixtures
@@ -36,7 +38,16 @@ cd apps/blender-worker/src
 BLENDER_BIN=/path/to/blender-5.2.3-linux-x64 uv run arq worker.WorkerSettings
 ```
 
-Or run everything in containers: `docker compose -f infra/docker-compose.yml --profile app up --build`.
+Web app (Node 24, pnpm 9):
+
+```bash
+pnpm install
+cp apps/web/.env.example apps/web/.env.local
+pnpm --filter @sim/web dev       # http://localhost:3000
+pnpm --filter @sim/web test
+```
+
+Or run the backend in containers: `docker compose -f infra/docker-compose.yml --profile app up --build`.
 
 ## Gemini
 

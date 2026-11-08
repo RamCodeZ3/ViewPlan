@@ -43,12 +43,18 @@ export const editorCopy = {
     notReady: "Esta sala todavía no tiene un modelo 3D.",
     generate: "Generar sala",
     invalidDrop: "Este dispositivo no se puede montar ahí.",
+    occupied: (id: string) => `Ese lugar ya lo ocupa ${id}.`,
+    waypointHint: (id: string) =>
+      `Haz clic en una pared o en el techo para que ${id} pase por ahí · Esc termina`,
+    keysHint: "Flechas: apuntar · Mayús + flechas: mover por la superficie",
+    updating: "Actualizando el modelo de la sala…",
   },
   gizmo: {
     wall: { u: "↔ muro", v: "↕ altura" },
     flat: { u: "X", v: "Z" },
   },
-  markerLabel: (id: string) => `Seleccionar la cámara ${id} y abrir su vista`,
+  markerLabel: (id: string, seesDog = false) =>
+    `Seleccionar la cámara ${id} y abrir su vista${seesDog ? " (ve al perro)" : ""}`,
   inspector: {
     label: "Propiedades del dispositivo",
     empty: "Selecciona un dispositivo para ver sus propiedades.",
@@ -64,11 +70,75 @@ export const editorCopy = {
     tilt: "Tilt",
     fov: "Campo de visión",
     range: "Alcance útil",
-    mountedOn: { wall: "Montado en muro", ceiling: "Montado en techo", floor: "Sobre el piso" },
+    mountedOn: {
+      wall: "Montado en muro",
+      ceiling: "Montado en techo",
+      floor: "Sobre el piso",
+      device: "Montado sobre un gabinete",
+    },
+    aimHint: "Usa las flechas para apuntar (Mayús + flechas mueve la cámara).",
     viewFrom: "Ver desde esta cámara",
     remove: "Eliminar dispositivo",
   },
+  cables: {
+    label: "Cableado",
+    pill: (id: string, length: number) => `${id} · ${length.toFixed(1)} m`,
+    title: (id: string, target: string) => `${id} → ${target}`,
+    detail: (turns: number, waypoints: number) =>
+      [
+        `Por pared y techo · ${turns} ${turns === 1 ? "giro" : "giros"}`,
+        waypoints > 0
+          ? `${waypoints} ${waypoints === 1 ? "punto de paso" : "puntos de paso"}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    connectLabel: "Gabinete de destino",
+    connect: "Conectar cable",
+    noEnclosures: "Coloca un gabinete o rack para conectar esta cámara.",
+    reroute: "Recalcular ruta",
+    extend: "Añadir punto de paso",
+    extending: "Haz clic en una pared…",
+    clearWaypoints: "Quitar puntos de paso",
+    remove: "Quitar cable",
+    incoming: (count: number) =>
+      `${count} ${count === 1 ? "cable llega" : "cables llegan"} a este gabinete`,
+  },
+  summary: {
+    label: "Resumen de la sala",
+    coverage: "Área cubierta",
+    coverageValue: (covered: number, total: number) =>
+      `${covered.toFixed(1)} de ${total.toFixed(1)} m²`,
+    coverageDetail: (ratio: number) => `${Math.round(ratio * 100)} % del piso libre`,
+    blindSpots: (count: number) =>
+      count === 0
+        ? "Sin puntos ciegos"
+        : `${count} ${count === 1 ? "punto ciego" : "puntos ciegos"}`,
+    largestBlindSpot: (area: number) => `El mayor mide ${area.toFixed(1)} m²`,
+    noCameras: "Coloca cámaras para calcular la cobertura.",
+    legendCovered: "Cubierto",
+    legendBlind: "Punto ciego",
+    cable: "Cable utilizado",
+  },
+  dog: {
+    label: "Demostración",
+    show: "Soltar perro",
+    hide: "Quitar perro",
+    sit: "Sentar",
+    stand: "Levantar",
+    seenBy: (ids: readonly string[]) =>
+      ids.length === 0 ? "Ninguna cámara ve al perro." : `Lo ven: ${ids.join(", ")}`,
+    caption: "Un perro pasea por la sala para comprobar qué cámaras lo detectan.",
+    markerSees: "ve al perro",
+  },
   stats: {
+    coverage: "Cobertura",
+    coverageValue: (ratio: number) => `${Math.round(ratio * 100)} %`,
+    coverageDetail: (covered: number, total: number) =>
+      `${covered.toFixed(1)} / ${total.toFixed(1)} m²`,
+    cable: "Cable estimado",
+    cableValue: (meters: number) => `${meters.toFixed(1)} m`,
+    cableDetail: (count: number) => `${count} ${count === 1 ? "tramo" : "tramos"} · al gabinete`,
     devices: "Dispositivos",
     cameras: (count: number) => `${count} ${count === 1 ? "cámara" : "cámaras"}`,
     others: (racks: number, conduits: number) =>

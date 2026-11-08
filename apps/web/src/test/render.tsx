@@ -30,12 +30,13 @@ export function stubApi(routes: FakeRoute[]) {
     const request = input instanceof Request ? input : new Request(input, init);
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/api\/v1/, "");
+    const isJson = request.headers.get("content-type")?.includes("json") ?? false;
     const text = await request.text();
     requests.push({
       method: request.method,
       path,
       headers: request.headers,
-      body: text ? (JSON.parse(text) as unknown) : undefined,
+      body: text ? (isJson ? (JSON.parse(text) as unknown) : text) : undefined,
     });
     const route = routes.find(
       (candidate) => candidate.path === path && (candidate.method ?? "GET") === request.method,

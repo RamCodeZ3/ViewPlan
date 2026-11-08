@@ -14,6 +14,8 @@ export interface Cable {
   from: string;
   to: string;
   path: Vector3Tuple[];
+  /** Points the user forces the route through, in order. */
+  waypoints?: Vector3Tuple[];
 }
 
 export interface SceneDocument {
@@ -24,3 +26,10 @@ export interface SceneDocument {
 export type EditorTool = "orbit" | "zoom" | "pan";
 
 export type ViewWindowMode = "mini" | "max" | "closed";
+
+export interface DogState {
+  visible: boolean;
+  sitting: boolean;
+  /** Cameras that currently see the dog. */
+  seenBy: string[];
+}

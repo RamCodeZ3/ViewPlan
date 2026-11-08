@@ -33,7 +33,7 @@ describe("toCatalogEntry", () => {
     const entry = toCatalogEntry(dome);
     expect(entry.camera).toEqual({ horizontalFov: 100, verticalFov: 56, range: 15 });
     expect(entry.anchor).toEqual([0, 0.045, 0]);
-    expect(mountProfile(entry).surfaces).toEqual(["wall", "ceiling"]);
+    expect(mountProfile(entry).surfaces).toEqual(["wall", "ceiling", "device"]);
   });
 
   it("groups racks with enclosures and defaults missing vectors", () => {

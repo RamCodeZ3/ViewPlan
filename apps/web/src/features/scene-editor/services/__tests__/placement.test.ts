@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import rectangular from "../../../../../../../packages/room-spec/fixtures/valid/rectangular-room.json";
 import { toCatalogEntry } from "../catalog";
-import { deviceSurface, moveOnSurface, newDevice, resolvePlacement } from "../placement";
+import { deviceSurface, newDevice, resolvePlacement } from "../placement";
 
 const surfaces = surfacesFromSpec(rectangular as unknown as RoomSpecLike);
 
@@ -78,10 +78,8 @@ describe("newDevice", () => {
   });
 });
 
-describe("moveOnSurface", () => {
-  it("keeps edited positions on the device surface", () => {
-    const surface = deviceSurface({ position: [2.5, 1.5, 0.12] }, camera, surfaces)!;
-    expect(surface.id).toBe("wall:w1");
-    expect(moveOnSurface([3, 9, 2], camera, surface)).toEqual([3, 2.64, 0.12]);
+describe("deviceSurface", () => {
+  it("finds the wall a camera is mounted on", () => {
+    expect(deviceSurface({ position: [2.5, 1.5, 0.12] }, camera, surfaces)?.id).toBe("wall:w1");
   });
 });

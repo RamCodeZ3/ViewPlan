@@ -5,4 +5,5 @@ export const cameraViewCopy = {
   pan: (degrees: number) => `pan ${Math.round(degrees)}°`,
   tilt: (degrees: number) => `tilt ${Math.round(degrees)}°`,
   fov: (degrees: number) => `FOV ${Math.round(degrees)}°`,
+  dogDetected: "PERRO DETECTADO",
 } as const;

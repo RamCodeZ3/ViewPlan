@@ -22,7 +22,7 @@ const tabByType: Record<CatalogItemType, CatalogTab> = {
 };
 
 const mountSurfaces: Record<CatalogItemType, readonly SurfaceKind[]> = {
-  camera: ["wall", "ceiling"],
+  camera: ["wall", "ceiling", "device"],
   enclosure: ["floor", "wall"],
   rack: ["floor", "wall"],
   conduit: ["wall", "ceiling"],

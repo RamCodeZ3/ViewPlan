@@ -17,6 +17,9 @@ export const selectIsDirty = (state: WithEditor) => state.editor.dirty;
 export const selectSceneVersion = (state: WithEditor) => state.editor.version;
 export const selectEditorRoomId = (state: WithEditor) => state.editor.roomId;
 export const selectPlacingCatalogId = (state: WithEditor) => state.editor.placingCatalogId;
+export const selectCables = (state: WithEditor) => state.editor.cables;
+export const selectWaypointCableId = (state: WithEditor) => state.editor.waypointCableId;
+export const selectDog = (state: WithEditor) => state.editor.dog;
 export const selectDeviceList = createSelector([selectDevices], (devices) =>
   Object.values(devices),
 );

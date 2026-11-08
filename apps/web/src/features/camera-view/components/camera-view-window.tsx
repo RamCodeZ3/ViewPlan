@@ -1,11 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useMemo } from "react";
 
 import {
   cameraAspect,
   cameraOptics,
+  mountSurfacesFor,
   selectDeviceList,
+  selectDog,
   selectEditorRoomId,
   selectViewWindow,
   useCatalogEntries,
@@ -30,6 +33,11 @@ export function CameraViewWindow() {
   const roomId = useAppSelector(selectEditorRoomId);
   const { room, geometry } = useEditorRoom(roomId);
   const catalog = useCatalogEntries();
+  const dog = useAppSelector(selectDog);
+  const surfaces = useMemo(
+    () => (geometry ? mountSurfacesFor(geometry.surfaces, devices, catalog.bySlug) : []),
+    [geometry, devices, catalog.bySlug],
+  );
 
   const device = devices.find((candidate) => candidate.id === viewWindow.deviceId);
   const entry = device ? catalog.bySlug.get(device.catalogId) : undefined;
@@ -74,14 +82,23 @@ export function CameraViewWindow() {
             viewerId={device.id}
             devices={devices}
             catalog={catalog.bySlug}
-            surfaces={geometry.surfaces}
+            surfaces={surfaces}
             bounds={geometry.bounds}
+            showDog={dog.visible}
           />
         </div>
       </div>
       <span className="pointer-events-none absolute top-2 left-3 font-mono text-xs whitespace-pre text-text">
         {copy.recording(device.id)}
       </span>
+      {dog.visible && dog.seenBy.includes(device.id) && (
+        <span
+          role="status"
+          className="pointer-events-none absolute top-2 right-3 rounded-pill border border-warn-border bg-warn-bg px-2 py-0.5 font-mono text-2xs text-warn-text"
+        >
+          {copy.dogDetected}
+        </span>
+      )}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute top-1/2 left-1/2 size-5 -translate-x-1/2 -translate-y-1/2"

@@ -1,5 +1,5 @@
 import { skipToken } from "@reduxjs/toolkit/query";
-import { surfacesFromSpec, type MountSurface } from "@sim/scene-engine";
+import { occludersFromSpec, surfacesFromSpec, type MountSurface } from "@sim/scene-engine";
 import { useMemo } from "react";
 
 import type { FloorBounds } from "@/shared/scene/floor-grid";
@@ -35,7 +35,12 @@ export function useEditorRoom(roomId: string | null) {
       minZ: Math.min(...zs),
       maxZ: Math.max(...zs),
     };
-    return { surfaces, bounds, height: spec.dimensions.height };
+    return {
+      surfaces,
+      bounds,
+      height: spec.dimensions.height,
+      occluders: occludersFromSpec(spec),
+    };
   }, [spec]);
 
   return { room, spec, geometry };

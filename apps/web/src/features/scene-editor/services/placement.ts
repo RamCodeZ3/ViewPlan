@@ -79,8 +79,3 @@ export function deviceMount(
 ): readonly [number, number, number, number] {
   return surface ? mountQuaternion(mountProfile(entry), surface) : [0, 0, 0, 1];
 }
-
-/** Applies an edited position while keeping the device on its current surface. */
-export function moveOnSurface(target: Vec3, entry: CatalogEntry, surface: MountSurface): Vec3 {
-  return constrainToSurface(target, surface, mountProfile(entry)).position;
-}

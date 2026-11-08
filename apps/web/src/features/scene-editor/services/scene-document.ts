@@ -24,6 +24,7 @@ export function fromApiScene(scene: ApiScene): SceneDocument {
       from: cable.from,
       to: cable.to,
       path: cable.path,
+      ...(cable.waypoints?.length ? { waypoints: cable.waypoints } : {}),
     })),
   };
 }

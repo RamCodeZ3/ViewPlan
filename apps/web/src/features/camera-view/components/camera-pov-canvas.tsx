@@ -9,6 +9,7 @@ import type { PerspectiveCamera as PerspectiveCameraImpl } from "three";
 import {
   deviceMount,
   deviceSurface,
+  DogModel,
   type CatalogEntry,
   type Device,
 } from "@/features/scene-editor";
@@ -25,6 +26,7 @@ export interface CameraPovCanvasProps {
   catalog: ReadonlyMap<string, CatalogEntry>;
   surfaces: readonly MountSurface[];
   bounds: FloorBounds;
+  showDog: boolean;
 }
 
 function PovCamera({ optics }: { optics: CameraOptics }) {
@@ -64,6 +66,7 @@ export function CameraPovCanvas({
   catalog,
   surfaces,
   bounds,
+  showDog,
 }: CameraPovCanvasProps) {
   return (
     <Canvas dpr={[1, 2]} style={{ background: colors.viewport }}>
@@ -74,6 +77,7 @@ export function CameraPovCanvas({
         <RoomModel url={modelUrl} />
       </Suspense>
       <FloorGrid bounds={bounds} />
+      {showDog && <DogModel />}
       {devices
         .filter((device) => device.id !== viewerId)
         .map((device) => {

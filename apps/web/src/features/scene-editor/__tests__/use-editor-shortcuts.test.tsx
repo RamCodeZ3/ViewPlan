@@ -10,6 +10,7 @@ import {
   viewWindowModeChanged,
   viewWindowOpened,
 } from "../store/editor-slice";
+import { catalog, surfaces } from "./fixtures";
 
 function Harness({ onSave }: { onSave: () => void }) {
   useEditorShortcuts(onSave);
@@ -65,5 +66,39 @@ describe("useEditorShortcuts", () => {
     expect(store.getState().editor.viewWindow.mode).toBe("mini");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(store.getState().editor.selectedId).toBeNull();
+  });
+});
+
+describe("useEditorShortcuts with arrows", () => {
+  function SceneHarness() {
+    useEditorShortcuts(() => undefined, { catalog, surfaces });
+    return null;
+  }
+
+  const wallCamera = {
+    id: "C1",
+    catalogId: "cam-dome-01",
+    position: [3, 1.5, 0.12] as [number, number, number],
+    rotation: [30, 0, 0] as [number, number, number],
+  };
+
+  it("aims the selected camera with the arrows", () => {
+    const { store } = renderWithStore(<SceneHarness />);
+    act(() => {
+      store.dispatch(deviceAdded(wallCamera));
+    });
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(store.getState().editor.devices.C1?.rotation).toEqual([25, 5, 0]);
+  });
+
+  it("moves the camera along its wall with Shift + arrows", () => {
+    const { store } = renderWithStore(<SceneHarness />);
+    act(() => {
+      store.dispatch(deviceAdded(wallCamera));
+    });
+    fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
+    expect(store.getState().editor.devices.C1?.position[0]).toBeCloseTo(3.1);
+    expect(store.getState().editor.devices.C1?.rotation).toEqual([30, 0, 0]);
   });
 });

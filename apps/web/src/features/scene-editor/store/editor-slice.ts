@@ -1,6 +1,14 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-import type { Cable, Device, EditorTool, SceneDocument, ViewWindowMode } from "../types";
+import type {
+  Cable,
+  Device,
+  DogState,
+  EditorTool,
+  SceneDocument,
+  Vector3Tuple,
+  ViewWindowMode,
+} from "../types";
 
 export interface EditorState {
   roomId: string | null;
@@ -12,6 +20,9 @@ export interface EditorState {
   viewWindow: { deviceId: string | null; mode: ViewWindowMode };
   dirty: boolean;
   version: number | null;
+  /** Cable that takes the next click on a wall as a waypoint. */
+  waypointCableId: string | null;
+  dog: DogState;
 }
 
 export const initialEditorState: EditorState = {
@@ -24,9 +35,14 @@ export const initialEditorState: EditorState = {
   viewWindow: { deviceId: null, mode: "closed" },
   dirty: false,
   version: null,
+  waypointCableId: null,
+  dog: { visible: false, sitting: false, seenBy: [] },
 };
 
 const closedViewWindow = { deviceId: null, mode: "closed" } as const;
+
+const sameIds = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
 
 const editorSlice = createSlice({
   name: "editor",
@@ -44,11 +60,25 @@ const editorSlice = createSlice({
       Object.assign(device, action.payload);
       state.dirty = true;
     },
+    devicesMoved(
+      state,
+      action: PayloadAction<Array<Pick<Device, "id" | "position"> & Partial<Device>>>,
+    ) {
+      for (const update of action.payload) {
+        const device = state.devices[update.id];
+        if (device) Object.assign(device, update);
+      }
+      if (action.payload.length > 0) state.dirty = true;
+    },
     deviceRemoved(state, action: PayloadAction<string>) {
       delete state.devices[action.payload];
-      state.cables = state.cables.filter(
-        (cable) => cable.from !== action.payload && cable.to !== action.payload,
+      const removed = state.cables.filter(
+        (cable) => cable.from === action.payload || cable.to === action.payload,
       );
+      state.cables = state.cables.filter((cable) => !removed.includes(cable));
+      if (removed.some((cable) => cable.id === state.waypointCableId)) {
+        state.waypointCableId = null;
+      }
       if (state.selectedId === action.payload) state.selectedId = null;
       if (state.viewWindow.deviceId === action.payload) state.viewWindow = { ...closedViewWindow };
       state.dirty = true;
@@ -70,8 +100,54 @@ const editorSlice = createSlice({
     viewWindowClosed(state) {
       state.viewWindow = { ...closedViewWindow };
     },
+    cableConnected(state, action: PayloadAction<Cable>) {
+      state.cables = [
+        ...state.cables.filter(
+          (cable) => cable.id !== action.payload.id && cable.from !== action.payload.from,
+        ),
+        action.payload,
+      ];
+      state.dirty = true;
+    },
+    cableRouted(state, action: PayloadAction<{ id: string; path: Vector3Tuple[] }>) {
+      const cable = state.cables.find((candidate) => candidate.id === action.payload.id);
+      if (!cable) return;
+      cable.path = action.payload.path;
+      state.dirty = true;
+    },
+    cableRemoved(state, action: PayloadAction<string>) {
+      state.cables = state.cables.filter((cable) => cable.id !== action.payload);
+      if (state.waypointCableId === action.payload) state.waypointCableId = null;
+      state.dirty = true;
+    },
+    cableWaypointAdded(state, action: PayloadAction<{ id: string; point: Vector3Tuple }>) {
+      const cable = state.cables.find((candidate) => candidate.id === action.payload.id);
+      if (!cable) return;
+      cable.waypoints = [...(cable.waypoints ?? []), action.payload.point];
+      state.dirty = true;
+    },
+    cableWaypointsCleared(state, action: PayloadAction<string>) {
+      const cable = state.cables.find((candidate) => candidate.id === action.payload);
+      if (!cable || !cable.waypoints?.length) return;
+      cable.waypoints = [];
+      state.dirty = true;
+    },
+    waypointModeChanged(state, action: PayloadAction<string | null>) {
+      state.waypointCableId = action.payload;
+      if (action.payload) state.placingCatalogId = null;
+    },
+    dogToggled(state) {
+      state.dog = { visible: !state.dog.visible, sitting: false, seenBy: [] };
+    },
+    dogSitToggled(state) {
+      state.dog.sitting = !state.dog.sitting;
+    },
+    dogSeen(state, action: PayloadAction<string[]>) {
+      if (!sameIds(state.dog.seenBy, action.payload)) state.dog.seenBy = action.payload;
+    },
     placementStarted(state, action: PayloadAction<string>) {
       state.placingCatalogId = action.payload;
+      state.waypointCableId = null;
     },
     placementEnded(state) {
       state.placingCatalogId = null;
@@ -90,6 +166,7 @@ const editorSlice = createSlice({
       state.viewWindow = { ...closedViewWindow };
       state.version = action.payload.version;
       state.dirty = false;
+      state.waypointCableId = null;
     },
     sceneSaved(state, action: PayloadAction<number>) {
       state.version = action.payload;
@@ -103,6 +180,16 @@ export const {
   deviceUpdated,
   deviceRemoved,
   deviceSelected,
+  devicesMoved,
+  cableConnected,
+  cableRouted,
+  cableRemoved,
+  cableWaypointAdded,
+  cableWaypointsCleared,
+  waypointModeChanged,
+  dogToggled,
+  dogSitToggled,
+  dogSeen,
   toolChanged,
   viewWindowOpened,
   viewWindowModeChanged,

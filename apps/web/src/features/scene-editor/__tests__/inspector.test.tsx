@@ -9,7 +9,9 @@ import { deviceAdded } from "../store/editor-slice";
 import { catalog, surfaces } from "./fixtures";
 
 function renderInspector() {
-  const utils = renderWithStore(<Inspector catalog={catalog} surfaces={surfaces} />);
+  const utils = renderWithStore(
+    <Inspector catalog={catalog} surfaces={surfaces} coverage={null} />,
+  );
   return utils;
 }
 

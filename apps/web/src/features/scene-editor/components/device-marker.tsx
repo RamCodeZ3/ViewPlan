@@ -12,12 +12,20 @@ export interface DeviceMarkerProps {
   id: string;
   position: Vec3;
   selected: boolean;
+  seesDog?: boolean;
   onSelect: (id: string) => void;
   /** Lets a drag that starts on the marker move the device. */
   onPress: (id: string) => void;
 }
 
-export function DeviceMarker({ id, position, selected, onSelect, onPress }: DeviceMarkerProps) {
+export function DeviceMarker({
+  id,
+  position,
+  selected,
+  seesDog = false,
+  onSelect,
+  onPress,
+}: DeviceMarkerProps) {
   return (
     <Html
       position={[position[0], position[1], position[2]]}
@@ -28,7 +36,7 @@ export function DeviceMarker({ id, position, selected, onSelect, onPress }: Devi
     >
       <button
         type="button"
-        aria-label={editorCopy.markerLabel(id)}
+        aria-label={editorCopy.markerLabel(id, seesDog)}
         aria-pressed={selected}
         onPointerDown={(event) => {
           if (event.button === 0) onPress(id);
@@ -41,6 +49,13 @@ export function DeviceMarker({ id, position, selected, onSelect, onPress }: Devi
       >
         <DomeCameraIcon size={14} />
         {id}
+        {seesDog && (
+          <span
+            aria-hidden="true"
+            title={editorCopy.dog.markerSees}
+            className="size-2 rounded-pill bg-warn shadow-marker"
+          />
+        )}
       </button>
     </Html>
   );

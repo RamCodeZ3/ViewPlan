@@ -1,5 +1,6 @@
 "use client";
 
+import type { MountSurface } from "@sim/scene-engine";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 
@@ -20,14 +21,18 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useGetProjectQuery } from "@/store/room-endpoints";
 
 import { editorCopy } from "../copy";
+import { useCableRouting } from "../hooks/use-cable-routing";
 import { useCatalogEntries, useEditorRoom } from "../hooks/use-editor-room";
 import { useEditorShortcuts } from "../hooks/use-editor-shortcuts";
+import { useRoomCoverage } from "../hooks/use-room-coverage";
 import { useSaveScene } from "../hooks/use-save-scene";
+import { useMountSurfaces } from "../hooks/use-scene-layout";
 import { useGetInstallationQuery } from "../services/editor-api";
 import { fromApiScene } from "../services/scene-document";
 import { sceneLoaded } from "../store/editor-slice";
 import { selectEditorRoomId, selectIsDirty, selectSceneVersion } from "../store/selectors";
 import { CatalogPanel } from "./catalog-panel";
+import { DogPanel } from "./dog-panel";
 import { Inspector } from "./inspector";
 import { NavigationTools } from "./navigation-tools";
 import { StatsStrip } from "./stats-strip";
@@ -37,6 +42,8 @@ export interface SceneEditorScreenProps {
   projectId: string;
   roomId: string;
   viewWindow: ReactNode;
+  /** Chat to extend or update the room, shown under the catalog. */
+  assistant?: ReactNode;
 }
 
 function SaveState({ saving }: { saving: boolean }) {
@@ -57,7 +64,14 @@ function SaveState({ saving }: { saving: boolean }) {
   );
 }
 
-export function SceneEditorScreen({ projectId, roomId, viewWindow }: SceneEditorScreenProps) {
+const NO_SURFACES: readonly MountSurface[] = [];
+
+export function SceneEditorScreen({
+  projectId,
+  roomId,
+  viewWindow,
+  assistant,
+}: SceneEditorScreenProps) {
   const dispatch = useAppDispatch();
   const project = useGetProjectQuery(projectId);
   const { room, spec, geometry } = useEditorRoom(roomId);
@@ -66,6 +80,9 @@ export function SceneEditorScreen({ projectId, roomId, viewWindow }: SceneEditor
   const loadedRoomId = useAppSelector(selectEditorRoomId);
   const dirty = useAppSelector(selectIsDirty);
   const { save, isSaving, problem, clearProblem } = useSaveScene(roomId);
+  const mountSurfaces = useMountSurfaces(geometry?.surfaces ?? NO_SURFACES, catalog.bySlug);
+  const coverage = useRoomCoverage(spec, catalog.bySlug);
+  useCableRouting(geometry?.surfaces ?? null);
 
   useEffect(() => {
     if (installation.data && loadedRoomId !== roomId) {
@@ -80,9 +97,12 @@ export function SceneEditorScreen({ projectId, roomId, viewWindow }: SceneEditor
   }, [dispatch, installation.data, loadedRoomId, roomId]);
 
   const canSave = loadedRoomId === roomId && dirty && !isSaving;
-  useEditorShortcuts(() => {
-    if (canSave) void save();
-  });
+  useEditorShortcuts(
+    () => {
+      if (canSave) void save();
+    },
+    { catalog: catalog.bySlug, surfaces: mountSurfaces },
+  );
 
   const reload = async () => {
     const fresh = await installation.refetch();
@@ -95,7 +115,7 @@ export function SceneEditorScreen({ projectId, roomId, viewWindow }: SceneEditor
   };
 
   const status = room.data?.status;
-  const ready = status === "ready" && Boolean(room.data?.modelUrl) && geometry !== null;
+  const ready = Boolean(room.data?.modelUrl) && geometry !== null;
 
   return (
     <>
@@ -138,10 +158,14 @@ export function SceneEditorScreen({ projectId, roomId, viewWindow }: SceneEditor
           <SidePanel label={editorCopy.catalog.label} side="left">
             <NavigationTools />
             <CatalogPanel entries={catalog.entries} disabled={!ready} />
+            <DogPanel disabled={!ready} />
+            {assistant}
           </SidePanel>
         }
         right={
-          geometry ? <Inspector catalog={catalog.bySlug} surfaces={geometry.surfaces} /> : null
+          geometry ? (
+            <Inspector catalog={catalog.bySlug} surfaces={geometry.surfaces} coverage={coverage} />
+          ) : null
         }
       >
         {problem === "conflict" && (
@@ -157,7 +181,10 @@ export function SceneEditorScreen({ projectId, roomId, viewWindow }: SceneEditor
         {ready && room.data?.modelUrl && geometry && spec ? (
           <Viewport
             modelUrl={room.data.modelUrl}
+            spec={spec}
             geometry={geometry}
+            coverage={coverage}
+            updating={status === "generating"}
             catalog={catalog.bySlug}
             dimensionsLabel={editorCopy.dimensions(
               spec.dimensions.width,
@@ -182,7 +209,7 @@ export function SceneEditorScreen({ projectId, roomId, viewWindow }: SceneEditor
             )}
           </div>
         )}
-        <StatsStrip catalog={catalog.bySlug} />
+        <StatsStrip catalog={catalog.bySlug} coverage={coverage} />
       </Workspace>
     </>
   );

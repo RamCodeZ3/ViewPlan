@@ -1,24 +1,18 @@
 "use client";
 
 import { OrbitControls } from "@react-three/drei";
-import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, type ThreeEvent } from "@react-three/fiber";
 import {
-  raycastSurfaces,
   type CameraOptics,
+  type FloorCoverage,
   type MountSurface,
   type Placement,
+  type RoomOccluders,
   type Vec3,
+  type WalkArea,
 } from "@sim/scene-engine";
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type MutableRefObject,
-} from "react";
-import { MOUSE, type Camera } from "three";
+import { Suspense, useMemo, useRef, type MutableRefObject } from "react";
+import { MOUSE } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
 import { DeviceBody } from "@/shared/scene/device-body";
@@ -27,48 +21,65 @@ import { RoomModel } from "@/shared/scene/room-model";
 import { colors } from "@/shared/ui/theme";
 
 import type { CatalogEntry } from "../services/catalog";
-import {
-  CLICK_TOLERANCE_PX,
-  intersectPlane,
-  rayFromClient,
-  type Ray,
-} from "../services/interaction";
-import { deviceMount, deviceSurface, moveOnSurface, resolvePlacement } from "../services/placement";
-import type { Device, EditorTool } from "../types";
+import { intersectPlane } from "../services/interaction";
+import { deviceMount, deviceSurface } from "../services/placement";
+import type { Cable, Device, EditorTool } from "../types";
+import { CableLine } from "./cable-line";
 import { CameraFrustumView } from "./camera-frustum-view";
+import { CoverageOverlay } from "./coverage-overlay";
 import { DeviceMarker } from "./device-marker";
+import { DogSimulator } from "./dog-simulator";
 import { MoveGizmo, type GizmoAxis } from "./move-gizmo";
+import { SceneBridge, type Press, type ScenePicker } from "./scene-bridge";
+
+export type { ScenePicker } from "./scene-bridge";
 
 export interface Ghost {
   entry: CatalogEntry;
   placement: Placement | null;
   /** Where to show an invalid ghost when there is no placement. */
   fallback: Vec3 | null;
+  /** Device that already occupies the spot. */
+  blockedBy: string | null;
 }
 
-export interface ScenePicker {
-  ray: (clientX: number, clientY: number) => Ray | null;
-  resolve: (clientX: number, clientY: number, entry: CatalogEntry) => Ghost;
+export interface DogScene {
+  sitting: boolean;
+  area: WalkArea;
+  occluders: RoomOccluders;
+  cameras: ReadonlyArray<{ id: string; optics: CameraOptics }>;
+  seenBy: readonly string[];
+  onSeen: (cameraIds: string[]) => void;
 }
 
 export interface EditorCanvasProps {
   modelUrl: string;
+  /** Room faces only. */
   surfaces: readonly MountSurface[];
+  /** Room faces plus enclosure faces, where devices can be mounted. */
+  mountSurfaces: readonly MountSurface[];
   bounds: FloorBounds;
   height: number;
   devices: readonly Device[];
+  cables: readonly Cable[];
   catalog: ReadonlyMap<string, CatalogEntry>;
   selectedId: string | null;
   selectedOptics: CameraOptics | null;
+  coverage: FloorCoverage | null;
+  dog: DogScene | null;
   tool: EditorTool;
   placing: CatalogEntry | null;
+  waypointCableId: string | null;
   ghost: Ghost | null;
   pickerRef: MutableRefObject<ScenePicker | null>;
+  checkSpot: (entry: CatalogEntry, placement: Placement, id?: string) => string | null;
   onLoaded: () => void;
   onSelect: (id: string | null) => void;
-  onMove: (id: string, position: Vec3) => void;
+  /** Applies a move; returns false when the spot is taken. */
+  onMove: (id: string, placement: Placement) => boolean;
   onPlace: (entry: CatalogEntry, placement: Placement) => void;
   onGhost: (ghost: Ghost | null) => void;
+  onWaypoint: (point: Vec3) => void;
 }
 
 const LEFT_BUTTON: Record<EditorTool, MOUSE> = {
@@ -77,169 +88,8 @@ const LEFT_BUTTON: Record<EditorTool, MOUSE> = {
   pan: MOUSE.PAN,
 };
 
-interface Press {
-  x: number;
-  y: number;
-  deviceId: string | null;
-  fromMarker: boolean;
-  wasSelected: boolean;
-  gizmo: { axis: GizmoAxis; surface: MountSurface; start: Vec3; origin: Vec3 } | null;
-  dragging: boolean;
-}
-
-function SceneBridge({
-  surfaces,
-  pickerRef,
-  controlsRef,
-  props,
-  pressRef,
-}: {
-  surfaces: readonly MountSurface[];
-  pickerRef: MutableRefObject<ScenePicker | null>;
-  controlsRef: MutableRefObject<OrbitControlsImpl | null>;
-  props: EditorCanvasProps;
-  pressRef: MutableRefObject<Partial<Press>>;
-}) {
-  const camera = useThree((state) => state.camera) as Camera;
-  const element = useThree((state) => state.gl.domElement);
-  const latest = useRef(props);
-  useLayoutEffect(() => {
-    latest.current = props;
-  });
-
-  const ray = useCallback(
-    (clientX: number, clientY: number) => rayFromClient(clientX, clientY, camera, element),
-    [camera, element],
-  );
-
-  const resolve = useCallback(
-    (clientX: number, clientY: number, entry: CatalogEntry): Ghost => {
-      const pointerRay = ray(clientX, clientY);
-      const hit = raycastSurfaces(pointerRay.origin, pointerRay.direction, surfaces);
-      return {
-        entry,
-        placement: resolvePlacement(hit, entry, surfaces),
-        fallback: hit?.point ?? null,
-      };
-    },
-    [ray, surfaces],
-  );
-
-  useEffect(() => {
-    pickerRef.current = { ray, resolve };
-    return () => {
-      pickerRef.current = null;
-    };
-  }, [pickerRef, ray, resolve]);
-
-  useEffect(() => {
-    let press: Press | null = null;
-
-    const setControls = (enabled: boolean) => {
-      if (controlsRef.current) controlsRef.current.enabled = enabled;
-    };
-
-    const onDown = (event: PointerEvent) => {
-      const pending = pressRef.current;
-      pressRef.current = {};
-      if (event.button !== 0) return;
-      if (event.target !== element && !pending.fromMarker) return;
-      press = {
-        x: event.clientX,
-        y: event.clientY,
-        deviceId: pending.deviceId ?? null,
-        fromMarker: pending.fromMarker ?? false,
-        wasSelected: pending.deviceId != null && pending.deviceId === latest.current.selectedId,
-        gizmo: pending.gizmo ?? null,
-        dragging: false,
-      };
-      if (press.gizmo) setControls(false);
-    };
-
-    const onMove = (event: PointerEvent) => {
-      const current = latest.current;
-      if (current.placing && !press) {
-        if (event.target === element)
-          current.onGhost(resolve(event.clientX, event.clientY, current.placing));
-        return;
-      }
-      if (!press) return;
-      const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
-      if (
-        !press.dragging &&
-        moved > CLICK_TOLERANCE_PX &&
-        (press.gizmo || press.wasSelected || press.fromMarker)
-      ) {
-        press.dragging = true;
-        setControls(false);
-      }
-      if (!press.dragging) return;
-
-      const device = current.devices.find((candidate) => candidate.id === press?.deviceId);
-      const entry = device ? current.catalog.get(device.catalogId) : undefined;
-      if (!device || !entry) return;
-      const pointerRay = ray(event.clientX, event.clientY);
-
-      if (press.gizmo) {
-        const { surface, axis, start, origin } = press.gizmo;
-        const hit = intersectPlane(pointerRay, origin, surface.normal);
-        if (!hit) return;
-        const direction = axis === "u" ? surface.u : surface.v;
-        const delta =
-          (hit[0] - start[0]) * direction[0] +
-          (hit[1] - start[1]) * direction[1] +
-          (hit[2] - start[2]) * direction[2];
-        const target: Vec3 = [
-          origin[0] + direction[0] * delta,
-          origin[1] + direction[1] * delta,
-          origin[2] + direction[2] * delta,
-        ];
-        current.onMove(device.id, moveOnSurface(target, entry, surface));
-        return;
-      }
-
-      const hit = raycastSurfaces(pointerRay.origin, pointerRay.direction, surfaces);
-      const placement = resolvePlacement(hit, entry, surfaces);
-      if (placement) current.onMove(device.id, placement.position);
-    };
-
-    const onUp = (event: PointerEvent) => {
-      if (!press) return;
-      const finished = press;
-      press = null;
-      setControls(true);
-      if (finished.dragging || finished.fromMarker) return;
-      const moved = Math.hypot(event.clientX - finished.x, event.clientY - finished.y);
-      if (moved > CLICK_TOLERANCE_PX) return;
-
-      const current = latest.current;
-      if (finished.deviceId) {
-        current.onSelect(finished.deviceId);
-        return;
-      }
-      if (current.placing) {
-        const ghost = resolve(event.clientX, event.clientY, current.placing);
-        if (ghost.placement) current.onPlace(current.placing, ghost.placement);
-        return;
-      }
-      current.onSelect(null);
-    };
-
-    window.addEventListener("pointerdown", onDown);
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    return () => {
-      window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-  }, [controlsRef, element, pressRef, ray, resolve, surfaces]);
-
-  return null;
-}
-
 export function EditorCanvas(props: EditorCanvasProps) {
-  const { surfaces, bounds, height, devices, catalog, selectedId, selectedOptics, tool, ghost } =
+  const { mountSurfaces, bounds, height, devices, catalog, selectedId, selectedOptics, ghost } =
     props;
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const pressRef = useRef<Partial<Press>>({});
@@ -258,13 +108,14 @@ export function EditorCanvas(props: EditorCanvasProps) {
       devices.flatMap((device) => {
         const entry = catalog.get(device.catalogId);
         if (!entry) return [];
-        const surface = deviceSurface(device, entry, surfaces);
+        const surface = deviceSurface(device, entry, mountSurfaces);
         return [{ device, entry, surface, mount: deviceMount(entry, surface) }];
       }),
-    [devices, catalog, surfaces],
+    [devices, catalog, mountSurfaces],
   );
 
   const selected = placed.find(({ device }) => device.id === selectedId) ?? null;
+  const seenBy = new Set(props.dog?.seenBy ?? []);
 
   const onDevicePointerDown = (id: string) => (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
@@ -289,9 +140,15 @@ export function EditorCanvas(props: EditorCanvasProps) {
   };
 
   const ghostSurface = ghost?.placement
-    ? (surfaces.find((surface) => surface.id === ghost.placement?.surfaceId) ?? null)
+    ? (mountSurfaces.find((surface) => surface.id === ghost.placement?.surfaceId) ?? null)
     : null;
   const ghostPosition = ghost?.placement?.position ?? ghost?.fallback ?? null;
+  const ghostValid = Boolean(ghost?.placement) && !ghost?.blockedBy;
+  const cableIdsOfSelection = new Set(
+    props.cables
+      .filter((cable) => cable.from === selectedId || cable.to === selectedId)
+      .map((cable) => cable.id),
+  );
 
   return (
     <Canvas
@@ -306,15 +163,16 @@ export function EditorCanvas(props: EditorCanvasProps) {
         ref={controlsRef}
         makeDefault
         target={center}
-        mouseButtons={{ LEFT: LEFT_BUTTON[tool], MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN }}
+        mouseButtons={{ LEFT: LEFT_BUTTON[props.tool], MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN }}
         maxPolarAngle={Math.PI / 2.05}
         minDistance={1}
         maxDistance={60}
       />
       <Suspense fallback={null}>
-        <RoomModel url={props.modelUrl} surfaces={surfaces} onLoaded={props.onLoaded} />
+        <RoomModel url={props.modelUrl} surfaces={props.surfaces} onLoaded={props.onLoaded} />
       </Suspense>
       <FloorGrid bounds={bounds} />
+      {props.coverage && <CoverageOverlay coverage={props.coverage} />}
       {placed.map(({ device, entry, mount }) => (
         <group key={device.id}>
           <DeviceBody
@@ -331,6 +189,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
               id={device.id}
               position={device.position}
               selected={device.id === selectedId}
+              seesDog={seenBy.has(device.id)}
               onSelect={(id) => props.onSelect(id)}
               onPress={(id) => {
                 pressRef.current = { deviceId: id, fromMarker: true };
@@ -339,8 +198,20 @@ export function EditorCanvas(props: EditorCanvasProps) {
           )}
         </group>
       ))}
-      {selectedOptics && <CameraFrustumView optics={selectedOptics} surfaces={surfaces} />}
-      {selected?.surface && (
+      {props.cables.map((cable) => (
+        <CableLine key={cable.id} cable={cable} highlighted={cableIdsOfSelection.has(cable.id)} />
+      ))}
+      {props.dog && (
+        <DogSimulator
+          area={props.dog.area}
+          occluders={props.dog.occluders}
+          sitting={props.dog.sitting}
+          cameras={props.dog.cameras}
+          onSeen={props.dog.onSeen}
+        />
+      )}
+      {selectedOptics && <CameraFrustumView optics={selectedOptics} surfaces={props.surfaces} />}
+      {selected?.surface && !props.waypointCableId && (
         <MoveGizmo
           position={selected.device.position}
           surface={selected.surface}
@@ -353,11 +224,10 @@ export function EditorCanvas(props: EditorCanvasProps) {
           size={ghost.entry.size}
           position={ghostPosition}
           mount={deviceMount(ghost.entry, ghostSurface)}
-          tone={ghost.placement ? "ghost" : "invalid"}
+          tone={ghostValid ? "ghost" : "invalid"}
         />
       )}
       <SceneBridge
-        surfaces={surfaces}
         pickerRef={props.pickerRef}
         controlsRef={controlsRef}
         props={props}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { MountSurface, Vec3 } from "@sim/scene-engine";
+import { constrainToSurface, type FloorCoverage, type MountSurface } from "@sim/scene-engine";
 import { useState } from "react";
 
 import {
@@ -14,11 +14,20 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 import { editorCopy } from "../copy";
-import type { CatalogEntry } from "../services/catalog";
-import { deviceSurface, moveOnSurface } from "../services/placement";
-import { deviceRemoved, deviceUpdated, viewWindowOpened } from "../store/editor-slice";
-import { selectSelectedDevice } from "../store/selectors";
+import { useMountSurfaces } from "../hooks/use-scene-layout";
+import { mountProfile, type CatalogEntry } from "../services/catalog";
+import { planMove } from "../services/device-moves";
+import { deviceSurface } from "../services/placement";
+import {
+  deviceRemoved,
+  devicesMoved,
+  deviceUpdated,
+  viewWindowOpened,
+} from "../store/editor-slice";
+import { selectDeviceList, selectSelectedDevice } from "../store/selectors";
 import type { Device } from "../types";
+import { CablingSection } from "./cabling-section";
+import { RoomSummary } from "./room-summary";
 
 const copy = editorCopy.inspector;
 
@@ -28,17 +37,30 @@ function PositionFields({
   device,
   entry,
   surface,
+  catalog,
+  surfaces,
 }: {
   device: Device;
   entry: CatalogEntry;
   surface: MountSurface | null;
+  catalog: ReadonlyMap<string, CatalogEntry>;
+  surfaces: readonly MountSurface[];
 }) {
   const dispatch = useAppDispatch();
+  const devices = useAppSelector(selectDeviceList);
+  const [blockedBy, setBlockedBy] = useState<string | null>(null);
   const commit = (axis: AxisField, value: number) => {
+    if (!surface) return;
     const target: [number, number, number] = [...device.position];
     target[{ x: 0, y: 1, z: 2 }[axis]] = value;
-    const position: Vec3 = surface ? moveOnSurface(target, entry, surface) : target;
-    dispatch(deviceUpdated({ id: device.id, position: [position[0], position[1], position[2]] }));
+    const placement = constrainToSurface(target, surface, mountProfile(entry));
+    const plan = planMove({ devices, catalog, surfaces }, device.id, placement);
+    if ("blockedBy" in plan) {
+      setBlockedBy(plan.blockedBy);
+      return;
+    }
+    setBlockedBy(null);
+    dispatch(devicesMoved(plan.updates));
   };
   return (
     <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -64,6 +86,11 @@ function PositionFields({
         />
       </div>
       {surface && <p className="m-0 text-xs text-text-subtle">{copy.mountedOn[surface.kind]}</p>}
+      {blockedBy && (
+        <p role="alert" className="m-0 text-xs text-danger-text">
+          {editorCopy.viewport.occupied(blockedBy)}
+        </p>
+      )}
     </fieldset>
   );
 }
@@ -103,26 +130,28 @@ function OrientationFields({ device }: { device: Device }) {
           </div>
         ))}
       </div>
+      <p className="m-0 text-xs text-text-subtle">{copy.aimHint}</p>
     </fieldset>
   );
 }
 
 export interface InspectorProps {
   catalog: ReadonlyMap<string, CatalogEntry>;
+  /** Room faces; enclosure faces are added here. */
   surfaces: readonly MountSurface[];
+  coverage: FloorCoverage | null;
 }
 
-export function Inspector({ catalog, surfaces }: InspectorProps) {
+export function Inspector({ catalog, surfaces: roomSurfaces, coverage }: InspectorProps) {
   const dispatch = useAppDispatch();
   const device = useAppSelector(selectSelectedDevice);
+  const devices = useAppSelector(selectDeviceList);
+  const surfaces = useMountSurfaces(roomSurfaces, catalog);
   const entry = device ? catalog.get(device.catalogId) : undefined;
 
   if (!device || !entry) {
-    return (
-      <SidePanel label={copy.label} side="right" className="justify-center">
-        <p className="m-0 text-center text-sm text-text-subtle">{copy.empty}</p>
-      </SidePanel>
-    );
+    const cameraCount = devices.filter((item) => catalog.get(item.catalogId)?.camera).length;
+    return <RoomSummary coverage={coverage} cameraCount={cameraCount} />;
   }
 
   const surface = deviceSurface(device, entry, surfaces);
@@ -144,7 +173,13 @@ export function Inspector({ catalog, surfaces }: InspectorProps) {
           dot={false}
         />
       </div>
-      <PositionFields device={device} entry={entry} surface={surface} />
+      <PositionFields
+        device={device}
+        entry={entry}
+        surface={surface}
+        catalog={catalog}
+        surfaces={surfaces}
+      />
       {isCamera && entry.camera && (
         <>
           <OrientationFields device={device} />
@@ -167,6 +202,7 @@ export function Inspector({ catalog, surfaces }: InspectorProps) {
           />
         </>
       )}
+      <CablingSection device={device} entry={entry} catalog={catalog} surfaces={roomSurfaces} />
       <div className="mt-auto flex flex-col gap-2">
         {isCamera && (
           <Button variant="accent" size="lg" onClick={() => dispatch(viewWindowOpened(device.id))}>

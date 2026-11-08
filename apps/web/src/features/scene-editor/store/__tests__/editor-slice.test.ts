@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import type { Device } from "../../types";
 import {
+  cableConnected,
+  cableRemoved,
+  cableRouted,
+  cableWaypointAdded,
+  cableWaypointsCleared,
+  devicesMoved,
+  dogSeen,
+  dogSitToggled,
+  dogToggled,
+  waypointModeChanged,
   deviceAdded,
   deviceRemoved,
   deviceSelected,
@@ -180,5 +190,94 @@ describe("editorReducer", () => {
     const state = editorReducer(withCamera({ dirty: true, version: 3 }), sceneSaved(4));
     expect(state.version).toBe(4);
     expect(state.dirty).toBe(false);
+  });
+});
+
+describe("cables, dog and batched moves", () => {
+  const cable = {
+    id: "K1",
+    from: "C1",
+    to: "R1",
+    path: [
+      [1, 2.4, 0.1],
+      [2, 2.4, 0.1],
+    ],
+  } as const;
+  const withCable = () =>
+    editorReducer(
+      withCamera({
+        devices: { C1: camera, R1: { ...camera, id: "R1", catalogId: "rack-wall-6u" } },
+      }),
+      cableConnected({ ...cable, path: cable.path.map((p) => [...p]) }),
+    );
+
+  it("moves several devices at once", () => {
+    const state = editorReducer(
+      withCamera(),
+      devicesMoved([{ id: "C1", position: [2, 2.4, 0.1], rotation: [90, 0, 0] }]),
+    );
+    expect(state.devices.C1?.position).toEqual([2, 2.4, 0.1]);
+    expect(state.devices.C1?.rotation).toEqual([90, 0, 0]);
+    expect(state.dirty).toBe(true);
+  });
+
+  it("keeps one cable per camera", () => {
+    const state = editorReducer(
+      withCable(),
+      cableConnected({
+        id: "K2",
+        from: "C1",
+        to: "R1",
+        path: [
+          [0, 0, 0],
+          [1, 0, 0],
+        ],
+      }),
+    );
+    expect(state.cables.map((item) => item.id)).toEqual(["K2"]);
+  });
+
+  it("adds waypoints, reroutes and clears them", () => {
+    let state = editorReducer(withCable(), waypointModeChanged("K1"));
+    expect(state.waypointCableId).toBe("K1");
+    state = editorReducer(state, cableWaypointAdded({ id: "K1", point: [4.9, 1, 1] }));
+    expect(state.cables[0]?.waypoints).toEqual([[4.9, 1, 1]]);
+    state = editorReducer(
+      state,
+      cableRouted({
+        id: "K1",
+        path: [
+          [0, 0, 0],
+          [4.9, 1, 1],
+        ],
+      }),
+    );
+    expect(state.cables[0]?.path).toHaveLength(2);
+    state = editorReducer(state, cableWaypointsCleared("K1"));
+    expect(state.cables[0]?.waypoints).toEqual([]);
+  });
+
+  it("drops the cables of a removed device and leaves waypoint mode", () => {
+    const state = editorReducer(
+      editorReducer(withCable(), waypointModeChanged("K1")),
+      deviceRemoved("R1"),
+    );
+    expect(state.cables).toEqual([]);
+    expect(state.waypointCableId).toBeNull();
+  });
+
+  it("removes a cable", () => {
+    expect(editorReducer(withCable(), cableRemoved("K1")).cables).toEqual([]);
+  });
+
+  it("shows, sits and tracks the dog", () => {
+    let state = editorReducer(initialEditorState, dogToggled());
+    expect(state.dog).toEqual({ visible: true, sitting: false, seenBy: [] });
+    state = editorReducer(state, dogSitToggled());
+    expect(state.dog.sitting).toBe(true);
+    state = editorReducer(state, dogSeen(["C1"]));
+    const same = editorReducer(state, dogSeen(["C1"]));
+    expect(same.dog).toBe(state.dog);
+    expect(editorReducer(state, dogToggled()).dog.visible).toBe(false);
   });
 });

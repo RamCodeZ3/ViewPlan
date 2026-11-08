@@ -799,10 +799,11 @@ Algorithm notes:
 Implemented as functions over the `RoomSpec`-derived `MountSurface`s rather than three.js objects:
 `computeFloorCoverage(spec, optics[], { gridStep })` (floor grid, frustum + occlusion by walls and
 spec objects, blind-spot clusters), `routeThrough(points, surfaces, options, graph?)` /
-`routeCable` (A* on a surface grid that skips openings, waypoints supported),
+`routeCable` (A* on a surface grid that skips openings, waypoints supported; floor nodes cost 3×
+so cables only run on the floor to reach floor devices),
 `moveAcrossSurfaces` (fold a move around edges onto the next allowed surface), `findCollision` /
-`hostSurface` (device bodies never overlap; an enclosure exposes a `device` face cameras can mount
-on) and `stepWanderer` (demo walker that avoids walls and furniture).
+`hostSurface` / `objectSurfaces` (device bodies never overlap each other nor the spec objects; an
+enclosure exposes a `device` face cameras can mount on; furniture tops are floor-like faces) and `stepWanderer` (demo walker that avoids walls and furniture).
 - Heavy computations must be cancelable and run in a Web Worker from the web app.
 
 ## 13. Frontend (`apps/web`)

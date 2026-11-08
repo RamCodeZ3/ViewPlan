@@ -205,25 +205,26 @@ in Redux.
 **Selecting and moving**
 - Click (pointer up with < 4 px movement) on a device mesh or marker selects it in any navigation
   mode. Click on empty space deselects.
-- Dragging a selected device moves it along the surface it is mounted on; disable OrbitControls
-  during that drag. Rotation is edited in the inspector or with the keyboard (below).
+- Dragging any device (or its marker) moves it freely: it follows the pointer and sticks directly
+  to the wall, ceiling or floor under it (cameras dragged over the floor go to the ceiling above).
+  OrbitControls are disabled during the drag. Devices have an invisible grab margin of 10 cm.
+  There is no move gizmo.
 - **Keyboard**: with a camera selected, arrows aim it (←/→ pan, ↑/↓ tilt, 5° per press, Alt = 1°)
   and Shift + arrows move it 10 cm along its surface. Other devices move with the arrows.
-- **Crossing edges**: a gizmo drag or keyboard move that passes the edge of the surface folds onto
+- **Crossing edges**: a keyboard move that passes the edge of the surface folds onto
   the adjacent allowed surface (`scene-engine` `moveAcrossSurfaces`): around a corner onto the next
   wall, up onto the ceiling, down onto the floor for enclosures. A camera that changes surface is
   re-aimed: straight down (`tilt 90`) on the ceiling, out of the wall with a downward tilt on walls.
-- **Collision**: two device bodies never overlap (`scene-engine` `findCollision`). A move onto an
+- **Collision**: two device bodies never overlap, and no device goes through the furniture of the
+  generated room (`RoomSpec.objects`, `scene-engine` `findCollision` with obstacles). Furniture
+  tops are mountable like the floor, so a rack can stand on a table (`Sobre un mueble`). A move onto an
   occupied spot is refused and the hint shows `Ese lugar ya lo ocupa R1.`; the placement ghost turns
   red. Cameras can be installed on the outer face of an enclosure (`device` surface); they then
   travel with it and do not collide with it.
 - Dragging a camera marker moves the device freely across walls and ceiling (same rules as
   placement). Markers sit 40 px above the device so the device itself stays clickable.
-- The selected device also shows a move gizmo with axis handles (blue, thin, labeled by axis). Only
-  the two axes that lie in the mounting surface are draggable; the axis along the surface normal is
-  not shown. Dragging an axis handle moves the device along that axis only.
 - **Mounting constraint (always):** a device is never floating and never crosses a wall. Every
-  move (drag, gizmo, inspector field) is resolved by projecting onto the mounting surface and
+  move (drag, keyboard, inspector field) is resolved by projecting onto the mounting surface and
   offsetting by the catalog `specs.anchor` so the body sits flush on the surface; positions are
   clamped so the device footprint stays inside the surface bounds (and outside openings). Moving
   past a corner snaps the device onto the adjacent wall or ceiling when that surface is allowed,
@@ -295,12 +296,19 @@ Grid `repeat(auto-fit, minmax(min(220px, 100%), 1fr))`, `StatCard`s:
 | `Cable estimado` | sum of cable lengths, orange | `{n} tramos · al gabinete` | always |
 | `Dispositivos` | `{n} cámaras` | `{n} rack · {n} conductos` | 2 |
 
-### 4.6.1 Demo dog (left panel, `Demostración`)
+### 4.6.1 Catalog tools: cables and demo dog
 
-`Soltar perro` adds a small dog that wanders the free floor (walls, furniture and floor devices
-block it). `Sentar` stops it sitting so the cameras that see it are easy to compare. The caption
-lists them (`Lo ven: C1, C3`), their markers get an orange dot and the camera view shows
-`PERRO DETECTADO`. The dog is a demo: it is not saved in the scene.
+- Tab `Cables` lists the conduit items. Clicking one starts drawing a cable (it is not dragged):
+  the next device clicked is point A, the following one point B (usually a camera and an
+  enclosure). The hint guides each step; Esc cancels. One cable per pair of devices. The route
+  sticks to walls and ceiling, bends at corners and only uses the floor (3× cost) to reach devices
+  that stand on it, so it never floats.
+- Tab `Demo` holds the dog. It is placed like a device (drag or click), only on free floor, and
+  appears sitting and selected. A floating pill above it toggles `Pasear` / `Sentar` and removes
+  it (✕); it can be dragged and Delete removes it when selected. While walking it avoids walls,
+  furniture and floor devices. `Demostración` in the left panel lists the cameras that see it
+  (`Lo ven: C1, C3`), their markers get an orange dot and the camera view shows `PERRO DETECTADO`.
+  The dog is not saved in the scene.
 
 ### 4.6.2 Room assistant (left panel, last section under the catalog)
 
@@ -531,3 +539,10 @@ Decided (2026-11-08):
 9. **Routing on the main thread**: cable routes and coverage run synchronously, debounced and
    deferred; they take a few milliseconds per room of the MVP size. Move them to a Web Worker when
    rooms grow.
+
+Decided (2026-11-08, second pass):
+
+10. **No move gizmo**: devices are dragged directly and stick to the surface under the pointer.
+11. **Cables are a tool**, not placeable devices: A → B between two devices, routed on surfaces.
+12. **Dog in the catalog** (`Demo` tab), dropped sitting, toggled from a floating pill.
+13. **Furniture collides** with devices; its top faces are mountable like the floor.

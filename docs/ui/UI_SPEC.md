@@ -206,7 +206,17 @@ in Redux.
 - Click (pointer up with < 4 px movement) on a device mesh or marker selects it in any navigation
   mode. Click on empty space deselects.
 - Dragging a selected device moves it along the surface it is mounted on; disable OrbitControls
-  during that drag. Rotation is edited in the inspector.
+  during that drag. Rotation is edited in the inspector or with the keyboard (below).
+- **Keyboard**: with a camera selected, arrows aim it (←/→ pan, ↑/↓ tilt, 5° per press, Alt = 1°)
+  and Shift + arrows move it 10 cm along its surface. Other devices move with the arrows.
+- **Crossing edges**: a gizmo drag or keyboard move that passes the edge of the surface folds onto
+  the adjacent allowed surface (`scene-engine` `moveAcrossSurfaces`): around a corner onto the next
+  wall, up onto the ceiling, down onto the floor for enclosures. A camera that changes surface is
+  re-aimed: straight down (`tilt 90`) on the ceiling, out of the wall with a downward tilt on walls.
+- **Collision**: two device bodies never overlap (`scene-engine` `findCollision`). A move onto an
+  occupied spot is refused and the hint shows `Ese lugar ya lo ocupa R1.`; the placement ghost turns
+  red. Cameras can be installed on the outer face of an enclosure (`device` surface); they then
+  travel with it and do not collide with it.
 - Dragging a camera marker moves the device freely across walls and ceiling (same rules as
   placement). Markers sit 40 px above the device so the device itself stays clickable.
 - The selected device also shows a move gizmo with axis handles (blue, thin, labeled by axis). Only
@@ -260,8 +270,17 @@ Shows the selected device. Empty state when nothing is selected: centered subtle
   aimed at the center of the floor. The field being edited gets the blue border.
 - `Campo de visión` (`RangeField`, 30 … catalog `horizontalFov`) and `Alcance útil`
   (1 … catalog `range`, step 0.5 m). Cameras only.
-- `Cableado` (phase 5 only, hidden before): orange card `K1 → Rack`, detail `Por pared y techo · 2 giros`,
-  length in mono; `Recalcular ruta` dashed-warn button runs `routeCable` in the Web Worker.
+- `Cableado`: a camera without cable shows a `Gabinete de destino` select (nearest enclosures
+  first) and `Conectar cable`. With a cable: orange card `K1 → R1`, detail
+  `Por pared y techo · 2 giros`, length in mono, and `Recalcular ruta`, `Añadir punto de paso`
+  (next click on a wall or the ceiling adds a waypoint the route must pass through; Esc ends),
+  `Quitar puntos de paso` and `Quitar cable`. One cable per camera. Routes run along walls and
+  ceiling (A* over a surface grid, around openings) and are recomputed when an end or a waypoint
+  moves. Enclosures list how many cables reach them.
+- With nothing selected the panel shows `Resumen de la sala`: covered floor area of all cameras
+  together (`12.4 de 19.0 m²`, % of the free floor, furniture footprints excluded), blind spots
+  (count and largest area), a legend, and the cable used. The viewport tints the floor blue where
+  covered and red in blind spots while nothing is selected.
 - Bottom, pinned with `margin-top: auto`: `Ver desde esta cámara` (blue outline, cameras only) and
   `Eliminar dispositivo` (danger outline).
 - All edits dispatch `deviceUpdated` and mark the scene dirty. Inputs commit on blur/Enter.
@@ -272,11 +291,24 @@ Grid `repeat(auto-fit, minmax(min(220px, 100%), 1fr))`, `StatCard`s:
 
 | Card | Value | Detail | Phase |
 |---|---|---|---|
-| `Cable estimado` | sum of cable lengths, orange | `{n} tramos · al rack` | 5 (hide before) |
+| `Cobertura` | `% ` of free floor seen by any camera | `{covered} / {total} m²` | when cameras exist |
+| `Cable estimado` | sum of cable lengths, orange | `{n} tramos · al gabinete` | always |
 | `Dispositivos` | `{n} cámaras` | `{n} rack · {n} conductos` | 2 |
 
-Coverage and blind-spot figures are intentionally **not** shown here; their presentation will be
-designed separately. `computeCoverage` can still be built in `scene-engine` per the roadmap.
+### 4.6.1 Demo dog (left panel, `Demostración`)
+
+`Soltar perro` adds a small dog that wanders the free floor (walls, furniture and floor devices
+block it). `Sentar` stops it sitting so the cameras that see it are easy to compare. The caption
+lists them (`Lo ven: C1, C3`), their markers get an orange dot and the camera view shows
+`PERRO DETECTADO`. The dog is a demo: it is not saved in the scene.
+
+### 4.6.2 Room assistant (left panel, last section under the catalog)
+
+Chat to extend the room (`agrega un baño…`) or improve the model (`la pared del fondo mide 4,2 m`),
+optionally with new photos. The API classifies the message locally first; off-topic messages get a
+fixed explanation without calling the AI and repeats are answered from a client cache. Accepted
+messages start a revision generation; its progress shows under the chat and the viewport keeps the
+current model with `Actualizando el modelo de la sala…` until the new one is built.
 
 ### 4.7 States
 
@@ -490,3 +522,12 @@ Decided (2026-11-07):
 4. **Catalog types**: `camera`, `enclosure`, `conduit`, `rack`; `Gabinetes` = `enclosure` + `rack`.
 5. **Owner id**: `NEXT_PUBLIC_OWNER_ID` for the MVP.
 6. **Limits**: keep the server defaults, 8 images per generation and 10 MB per image.
+
+Decided (2026-11-08):
+
+7. **Coverage display**: shown when nothing is selected (inspector summary, floor tint) and as a
+   stats card. Measured on the floor polygon of the spec, without furniture footprints.
+8. **Assistant placement**: the chat lives at the bottom of the panel that holds the catalog.
+9. **Routing on the main thread**: cable routes and coverage run synchronously, debounced and
+   deferred; they take a few milliseconds per room of the MVP size. Move them to a Web Worker when
+   rooms grow.

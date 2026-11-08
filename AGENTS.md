@@ -358,6 +358,11 @@ Web ──POST /rooms/{id}/generations──▶ API ──enqueue──▶ Redis
 5. **Build**: worker runs Blender headless with the spec and produces a `.glb`.
 6. **Publish**: worker uploads the `.glb`, updates the room (`status=ready`, `model_key`) and emits a final event.
 
+Assistant messages are classified locally from text only (Spanish and English). Off-topic messages
+return without AI or generation work. On-topic messages create `kind=revision` generations with
+`intent=extend|update`, optional photos and no reference measurement. Interpretation revises the
+current spec; unchanged ids, scale and origin are preserved. Revisions build without a review pause.
+
 Status values: `queued`, `interpreting`, `awaiting_review`, `building`, `completed`, `failed`.
 
 ### 7.2 Ports
@@ -372,6 +377,10 @@ from modules.rooms.domain.room_spec import RoomSpec
 
 
 class AiProvider(Protocol):
+    async def revise_room(
+        self, spec: RoomSpec, images: list[ImageInput], instruction: str, intent: RoomIntent
+    ) -> RoomSpec: ...
+
     async def interpret_room(
         self,
         images: list[ImageInput],
@@ -674,6 +683,7 @@ GET    /projects/{projectId}/rooms          (?cursor&limit)
 GET    /rooms/{roomId}
 PATCH  /rooms/{roomId}/spec                 (body: full RoomSpec, replaces it)
 
+POST   /rooms/{roomId}/assistant/messages  → 200 { intent, generationId, status }
 POST   /rooms/{roomId}/generations          → 202 { generationId, status }
 GET    /generations/{generationId}
 GET    /rooms/{roomId}/generations/latest   (newest generation of the room, 404 when none)
@@ -693,6 +703,15 @@ POST   /rooms/{roomId}/analysis             → 501 until phase 2
 
 - `images` (repeatable, jpeg/png/webp/heic) + `referenceDescription` + `referenceMeters`, optional `prompt` and `review`; or
 - `spec`: a RoomSpec JSON string, which skips the AI step and goes straight to the build.
+
+`POST /rooms/{roomId}/assistant/messages` accepts multipart `message` (1–2000 characters) and
+optional repeatable `images` with the generation upload limits/types. Validation checks room
+existence, then local intent (`other` returns null generationId/status), then spec existence
+(409 `room_has_no_spec`), latest generation terminal state (409 `generation_in_progress`), and
+AI configuration (`ai_provider_unavailable`). On-topic replies contain queued revision metadata.
+Generation responses include `kind` (`initial` or `revision`) and nullable `intent`.
+Installation cables accept optional `waypoints` (default `[]`); `path` remains the full routed
+polyline used to calculate length.
 
 JSON bodies and responses use camelCase. List responses are `{ items, nextCursor }`.
 
@@ -776,6 +795,14 @@ Algorithm notes:
 - **Coverage**: sample a grid on floor and walls. A sample is covered if it lies inside the device frustum and a ray from the device to the sample is not occluded by room geometry.
 - **Blind spots**: samples not covered by any device, clustered into regions for display.
 - **Cabling**: orthogonal A* over a 3D grid constrained to walls and ceiling, with a turn penalty. Return the polyline and its length in meters.
+
+Implemented as functions over the `RoomSpec`-derived `MountSurface`s rather than three.js objects:
+`computeFloorCoverage(spec, optics[], { gridStep })` (floor grid, frustum + occlusion by walls and
+spec objects, blind-spot clusters), `routeThrough(points, surfaces, options, graph?)` /
+`routeCable` (A* on a surface grid that skips openings, waypoints supported),
+`moveAcrossSurfaces` (fold a move around edges onto the next allowed surface), `findCollision` /
+`hostSurface` (device bodies never overlap; an enclosure exposes a `device` face cameras can mount
+on) and `stepWanderer` (demo walker that avoids walls and furniture).
 - Heavy computations must be cancelable and run in a Web Worker from the web app.
 
 ## 13. Frontend (`apps/web`)

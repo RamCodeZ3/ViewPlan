@@ -613,7 +613,10 @@ Notes:
 - Use optimistic concurrency on `installations.version`. A stale save returns `409`.
 - Store object keys, not URLs. Generate presigned URLs on read.
 - Device `rotation` is `[x, y, z]` Euler angles in degrees applied in `YXZ` order:
-  pan = Y, tilt = X, roll = Z.
+  pan = Y, tilt = X, roll = Z. Catalog cameras look along local `+Z`, so a positive tilt looks
+  down and pan 0 looks towards `+Z`.
+- Device `position` is the device origin. Which surface a device is mounted on is not stored; it
+  is the nearest allowed surface (`scene-engine` `nearestSurface`).
 - Devices are always mounted on a room surface. Their position never floats in the air and the
   device body never crosses the surface it is mounted on (see `docs/ui/UI_SPEC.md` 4.3).
 
@@ -673,6 +676,7 @@ PATCH  /rooms/{roomId}/spec                 (body: full RoomSpec, replaces it)
 
 POST   /rooms/{roomId}/generations          → 202 { generationId, status }
 GET    /generations/{generationId}
+GET    /rooms/{roomId}/generations/latest   (newest generation of the room, 404 when none)
 POST   /generations/{generationId}/approve  (awaiting_review → queued, enqueues the build;
                                              optional body { spec } replaces the room spec first)
 GET    /generations/{generationId}/events   → SSE
@@ -713,7 +717,9 @@ packages/scene-engine/src/
 │   ├── compute-coverage.ts
 │   └── blind-spots.ts
 ├── mounting/
-│   └── constrain-to-surface.ts
+│   ├── surfaces.ts
+│   ├── constrain-to-surface.ts
+│   └── raycast-surfaces.ts
 ├── cabling/
 │   ├── build-grid.ts
 │   ├── route-cable.ts

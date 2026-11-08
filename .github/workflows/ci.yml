@@ -20,6 +20,10 @@ jobs:
         run: |
           pnpm --filter @sim/api-client generate
           git diff --exit-code packages/api-client
+      - run: pnpm --filter @sim/api-client typecheck
+      - run: pnpm --filter @sim/scene-engine lint
+      - run: pnpm --filter @sim/scene-engine typecheck
+      - run: pnpm --filter @sim/scene-engine test
       - run: pnpm --filter @sim/web lint
       - run: pnpm --filter @sim/web typecheck
       - run: pnpm --filter @sim/web test

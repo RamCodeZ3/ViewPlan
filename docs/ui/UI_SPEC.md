@@ -194,8 +194,9 @@ in Redux.
 1. Drag a catalog card onto the viewport (HTML5 drag, `dataTransfer` carries the catalog slug).
 2. While dragging over the canvas, raycast against room meshes and show a ghost of the model on the
    hit surface, aligned with the surface normal using catalog `specs.anchor` and `specs.forward`.
-3. Cameras mount on walls and ceiling only; enclosures on floor and walls. Over a surface that is not
-   allowed, the ghost turns red and drop is ignored.
+3. Cameras mount on walls and ceiling only; enclosures on floor and walls. The overview hides the
+   ceiling, so a camera dragged over the floor is placed on the ceiling right above that point.
+   Over a surface that is not allowed, the ghost turns red and drop is ignored.
 4. On drop: `deviceAdded` with a new id (`C{n}` for cameras, `R{n}` for enclosures), `fov` and `range`
    from catalog specs. The device becomes selected and, if it is a camera, its view window opens.
 5. Keyboard alternative: Enter on a catalog card enters placement mode; next click in the viewport
@@ -206,6 +207,8 @@ in Redux.
   mode. Click on empty space deselects.
 - Dragging a selected device moves it along the surface it is mounted on; disable OrbitControls
   during that drag. Rotation is edited in the inspector.
+- Dragging a camera marker moves the device freely across walls and ceiling (same rules as
+  placement). Markers sit 40 px above the device so the device itself stays clickable.
 - The selected device also shows a move gizmo with axis handles (blue, thin, labeled by axis). Only
   the two axes that lie in the mounting surface are draggable; the axis along the surface normal is
   not shown. Dragging an axis handle moves the device along that axis only.
@@ -226,7 +229,7 @@ A floating window inside the viewport that shows what the selected camera sees.
 | Mode | Layout |
 |---|---|
 | `mini` | Absolute, bottom-right of the viewport, 16 px inset, width 340 (max `100% - 28px`), radius 10, 1 px blue border, `--shadow-float` |
-| `max` | Covers the whole viewport panel (not the page). Header shows pan/tilt/FOV inline |
+| `max` | Covers the whole viewport panel (not the page). Header shows pan/tilt/FOV inline. The render keeps the camera aspect (letterboxed) so the field of view is not stretched |
 | `closed` | Not rendered |
 
 - Header: red dot (live indicator), `Vista · {id} · {model}`, then `IconButton`s:
@@ -253,7 +256,8 @@ Shows the selected device. Empty state when nothing is selected: centered subtle
 - `Posición (m)`: three `MeasureField`s `X`, `Altura`, `Z` → `position [x, y, z]`. Values go through
   the mounting constraint of 4.3 (the field shows the corrected value after commit).
 - `Orientación (°)`: `Roll`, `Pan`, `Tilt` → `rotation`. `rotation` is `[x, y, z]` in degrees with
-  Euler order `YXZ`: pan = Y, tilt = X, roll = Z. The field being edited gets the blue border.
+  Euler order `YXZ`: pan = Y, tilt = X, roll = Z. Positive tilt looks down; new cameras start
+  aimed at the center of the floor. The field being edited gets the blue border.
 - `Campo de visión` (`RangeField`, 30 … catalog `horizontalFov`) and `Alcance útil`
   (1 … catalog `range`, step 0.5 m). Cameras only.
 - `Cableado` (phase 5 only, hidden before): orange card `K1 → Rack`, detail `Por pared y techo · 2 giros`,
@@ -351,6 +355,8 @@ Five steps in an auto-fit grid (`minmax(min(170px, 100%), 1fr)`):
 - `failed`: the step that was running turns red (ring + `AlertIcon`), title red, and a danger `Alert`
   under the stepper shows the error message with `Reintentar`.
 - `completed`: primary button `Abrir en el editor` under the stepper → editor route.
+- The screen follows `GET /rooms/{roomId}/generations/latest`, so it works from any browser.
+  `Descartar` hides that generation until a new one starts.
 - Status updates come from `GET /generations/{id}/events` (SSE). Implement with RTK Query
   `onCacheEntryAdded` on `getGeneration`, opening an `EventSource` and patching the cached
   generation; close it on `completed`/`failed` or unmount. Fall back to polling

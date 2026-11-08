@@ -46,7 +46,9 @@ If a local PostgreSQL already uses port 5432, set `POSTGRES_HOST_PORT=5433` and 
 `DATABASE_URL` in `.env`. `pnpm infra:down` stops the containers.
 
 The worker builds rooms with Blender 5.2 (`BLENDER_BIN` = executable or release folder, or
-`blender` on the PATH). Or run the backend in containers:
+`blender` on the PATH). Without a system install, extract the official release, e.g.
+`curl -fsSL https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz | tar -xJ -C ~/.local/opt`
+and set `BLENDER_BIN=~/.local/opt/blender-5.2.3-linux-x64`. Or run the backend in containers:
 `docker compose -f infra/docker-compose.yml --profile app up --build`.
 
 Tests: `pnpm test`. API integration tests need `TEST_DATABASE_URL` pointing at a throwaway

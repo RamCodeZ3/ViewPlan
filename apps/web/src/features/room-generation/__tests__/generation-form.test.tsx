@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import rectangular from "../../../../../../packages/room-spec/fixtures/valid/rectangular-room.json";
 import { GenerationForm } from "../components/generation-form";
 
 const photo = new File([new Uint8Array(10)], "sala.jpg", { type: "image/jpeg" });
@@ -42,5 +43,27 @@ describe("GenerationForm", () => {
     renderForm();
     await userEvent.type(screen.getByLabelText("Metros"), "500");
     expect(screen.getByLabelText("Metros")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("submits a valid RoomSpec file", async () => {
+    const { onSubmit } = renderForm();
+    const file = new File([JSON.stringify(rectangular)], "sala.json", { type: "application/json" });
+    await userEvent.upload(screen.getByLabelText("Archivo RoomSpec"), file);
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ spec: expect.objectContaining({ version: 1 }) }),
+    );
+  });
+
+  it("explains why a RoomSpec file is rejected", async () => {
+    const { onSubmit } = renderForm();
+    const broken = { ...rectangular, openings: [{ ...rectangular.openings[0], wall: "w9" }] };
+    const file = new File([JSON.stringify(broken)], "sala.json", { type: "application/json" });
+    await userEvent.upload(screen.getByLabelText("Archivo RoomSpec"), file);
+
+    expect(
+      await screen.findByText("La abertura o1 usa el muro w9, que no existe."),
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

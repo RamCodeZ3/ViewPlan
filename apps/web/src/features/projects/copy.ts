@@ -47,7 +47,15 @@ export const projectsCopy = {
       failed: "Falló",
       draft: "Borrador",
     },
-    generating: "Blender está generando el modelo 3D.",
+    step: {
+      queued: { badge: "En cola", body: "La generación está en cola." },
+      interpreting: { badge: "Interpretando", body: "La IA está interpretando las fotos." },
+      awaiting_review: {
+        badge: "Esperando tu revisión",
+        body: "Revisa la especificación para construir el modelo.",
+      },
+      building: { badge: "Construyendo", body: "Blender está generando el modelo 3D." },
+    },
     failed: "La generación falló. Revisa las fotos o el spec y vuelve a intentar.",
     retry: "Reintentar",
     draft: "Sube fotos y una medida de referencia para generar la sala.",

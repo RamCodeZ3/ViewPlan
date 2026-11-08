@@ -432,8 +432,9 @@ Mockup: `mockups/proyectos.png`.
 - Last tile: `Nueva sala` (dashed blue) → `POST /projects/{id}/rooms` with a default name, then the
   generate route.
 - Ready cards also show `{deviceCount} cámaras` and the cable total (`cableLength`, one decimal,
-  `15.2 m`) from `RoomResponse`. The generation error on failed cards is not in the room response;
-  show the generic failed copy until it is.
+  `15.2 m`) from `RoomResponse`. Generating and failed cards read
+  `GET /rooms/{roomId}/generations/latest` for the step label and the error message (generating
+  cards poll it every 5 s).
 
 ---
 

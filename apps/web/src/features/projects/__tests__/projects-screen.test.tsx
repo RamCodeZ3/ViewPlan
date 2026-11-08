@@ -165,4 +165,48 @@ describe("ProjectOverview", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Este proyecto no existe");
   });
+
+  it("shows the generation step and error on room cards", async () => {
+    const generating = { ...failedRoom, id: "r3", name: "Almacén", status: "generating" as const };
+    const generation = {
+      roomId: "r3",
+      prompt: "",
+      imageCount: 2,
+      reference: null,
+      reviewRequired: true,
+      startedAt: null,
+      finishedAt: null,
+      createdAt: "2026-11-02T10:00:00Z",
+      updatedAt: "2026-11-02T10:00:00Z",
+    };
+    stubApi([
+      { path: "/projects/p1", body: project },
+      { path: "/projects/p1/rooms", body: { items: [generating, failedRoom] } },
+      {
+        path: "/rooms/r3/generations/latest",
+        body: { ...generation, id: "g3", status: "awaiting_review", error: null },
+      },
+      {
+        path: "/rooms/r2/generations/latest",
+        body: {
+          ...generation,
+          id: "g2",
+          roomId: "r2",
+          status: "failed",
+          error: "La IA no devolvió un spec válido.",
+        },
+      },
+    ]);
+    renderWithStore(<ProjectOverview projectId="p1" />);
+
+    const inReview = await screen.findByRole("link", { name: /Almacén/ });
+    expect(await within(inReview).findByText("Esperando tu revisión")).toBeInTheDocument();
+    expect(
+      within(inReview).getByText("Revisa la especificación para construir el modelo."),
+    ).toBeInTheDocument();
+    const failed = screen.getByRole("link", { name: /Recepción/ });
+    expect(
+      await within(failed).findByText("La IA no devolvió un spec válido."),
+    ).toBeInTheDocument();
+  });
 });

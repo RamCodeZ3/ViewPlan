@@ -52,7 +52,10 @@ export function SegmentedControl<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cx("gap-1 rounded-sm bg-bg p-1", fullWidth ? "flex" : "inline-flex")}
+      className={cx(
+        "max-w-full gap-1 overflow-x-auto rounded-sm bg-bg p-1",
+        fullWidth ? "flex" : "inline-flex",
+      )}
     >
       {items.map((item, index) => {
         const selected = item.value === value;
@@ -69,7 +72,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(item.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cx(
-              "h-control-sm rounded-xs border-0 px-3.5 text-xs",
+              "h-control-sm shrink-0 rounded-xs border-0 px-3.5 text-xs whitespace-nowrap",
               fullWidth && "flex-1",
               mono && "font-mono",
               selected

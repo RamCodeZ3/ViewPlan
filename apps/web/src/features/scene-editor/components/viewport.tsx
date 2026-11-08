@@ -1,24 +1,8 @@
 "use client";
 
-import {
-  walkAreaFromSpec,
-  type FloorCoverage,
-  type MountSurface,
-  type Placement,
-  type RoomOccluders,
-  type RoomSpecLike,
-  type Vec3,
-} from "@sim/scene-engine";
+import type { FloorCoverage, MountSurface, RoomSpecLike } from "@sim/scene-engine";
 import dynamic from "next/dynamic";
-import {
-  Component,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type DragEvent,
-  type ReactNode,
-} from "react";
+import { Component, useRef, useState, type DragEvent, type ReactNode } from "react";
 
 import type { FloorBounds } from "@/shared/scene/floor-grid";
 import { Alert, Button } from "@/shared/ui";
@@ -27,33 +11,20 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 import { editorCopy } from "../copy";
 import { useMountSurfaces } from "../hooks/use-scene-layout";
-import { nextDeviceId, type CatalogEntry } from "../services/catalog";
-import { camerasOf } from "../services/coverage";
-import { planMove } from "../services/device-moves";
-import { floorObstacles } from "../services/dog";
-import { occupiedBy, volumesOf } from "../services/mounting";
+import { useViewportActions, type ViewportGeometry } from "../hooks/use-viewport-actions";
+import type { CatalogEntry } from "../services/catalog";
 import { cameraOptics } from "../services/optics";
-import { newDevice } from "../services/placement";
-import {
-  cableWaypointAdded,
-  deviceAdded,
-  deviceSelected,
-  devicesMoved,
-  dogSeen,
-  placementEnded,
-  viewWindowOpened,
-} from "../store/editor-slice";
+import { placementEnded } from "../store/editor-slice";
 import {
   selectCables,
   selectDeviceList,
-  selectDog,
   selectEditorTool,
   selectPlacingCatalogId,
   selectSelectedDevice,
-  selectWaypointCableId,
 } from "../store/selectors";
+import { DOG_SLUG, type CableDraft } from "../types";
 import { CATALOG_DRAG_TYPE } from "./catalog-panel";
-import type { DogScene, Ghost, ScenePicker } from "./editor-canvas";
+import type { DogGhost, Ghost, ScenePicker } from "./editor-canvas";
 
 const EditorCanvas = dynamic(
   () => import("./editor-canvas").then((module) => module.EditorCanvas),
@@ -100,11 +71,11 @@ class ModelErrorBoundary extends Component<
 export interface ViewportProps {
   modelUrl: string;
   spec: RoomSpecLike;
-  geometry: {
-    surfaces: readonly MountSurface[];
+  geometry: ViewportGeometry & {
     bounds: FloorBounds;
     height: number;
-    occluders: RoomOccluders;
+    /** Room faces and furniture tops. */
+    mountBase: readonly MountSurface[];
   };
   catalog: ReadonlyMap<string, CatalogEntry>;
   coverage: FloorCoverage | null;
@@ -113,10 +84,23 @@ export interface ViewportProps {
   viewWindow: ReactNode;
 }
 
-function hintFor(ghost: Ghost | null, waypointCableId: string | null): string {
-  if (waypointCableId) return copy.waypointHint(waypointCableId);
-  if (ghost?.blockedBy) return copy.occupied(ghost.blockedBy);
-  if (ghost && !ghost.placement) return copy.invalidDrop;
+interface HintState {
+  ghost: Ghost | null;
+  dogGhost: DogGhost | null;
+  waypointCableId: string | null;
+  cableDraft: CableDraft | null;
+  blockedBy: string | null;
+}
+
+function hintFor(state: HintState): string {
+  if (state.cableDraft) {
+    return state.cableDraft.from ? copy.cableTo(state.cableDraft.from) : copy.cableFrom;
+  }
+  if (state.waypointCableId) return copy.waypointHint(state.waypointCableId);
+  if (state.dogGhost) return state.dogGhost.valid ? copy.dogDrop : copy.dogBlocked;
+  const blockedBy = state.ghost?.blockedBy ?? state.blockedBy;
+  if (blockedBy) return copy.occupied(blockedBy);
+  if (state.ghost && !state.ghost.placement) return copy.invalidDrop;
   return copy.hint;
 }
 
@@ -136,98 +120,37 @@ export function Viewport({
   const selected = useAppSelector(selectSelectedDevice);
   const tool = useAppSelector(selectEditorTool);
   const placingId = useAppSelector(selectPlacingCatalogId);
-  const waypointCableId = useAppSelector(selectWaypointCableId);
-  const dog = useAppSelector(selectDog);
-  const mountSurfaces = useMountSurfaces(geometry.surfaces, catalog);
+  const mountSurfaces = useMountSurfaces(geometry.mountBase, catalog);
+  const actions = useViewportActions(spec, geometry, mountSurfaces, catalog);
   const pickerRef = useRef<ScenePicker | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
-  const [blockedBy, setBlockedBy] = useState<string | null>(null);
+  const [dogGhost, setDogGhost] = useState<DogGhost | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const placing = placingId ? (catalog.get(placingId) ?? null) : null;
+  const placingDog = placingId === DOG_SLUG;
+  const placing = placingId && !placingDog ? (catalog.get(placingId) ?? null) : null;
   const selectedEntry = selected ? catalog.get(selected.catalogId) : undefined;
-  const selectedOptics = useMemo(
-    () => (selected && selectedEntry ? cameraOptics(selected, selectedEntry) : null),
-    [selected, selectedEntry],
-  );
-  const volumes = useMemo(
-    () => volumesOf(devices, catalog, mountSurfaces),
-    [devices, catalog, mountSurfaces],
-  );
-  const cameras = useMemo(() => camerasOf(devices, catalog), [devices, catalog]);
-  const walkArea = useMemo(() => walkAreaFromSpec(spec, floorObstacles(volumes)), [spec, volumes]);
-  const onDogSeen = useCallback((ids: string[]) => dispatch(dogSeen(ids)), [dispatch]);
-  const dogScene = useMemo<DogScene | null>(
-    () =>
-      dog.visible
-        ? {
-            sitting: dog.sitting,
-            area: walkArea,
-            occluders: geometry.occluders,
-            cameras,
-            seenBy: dog.seenBy,
-            onSeen: onDogSeen,
-          }
-        : null,
-    [dog, walkArea, geometry.occluders, cameras, onDogSeen],
-  );
+  const selectedOptics = selected && selectedEntry ? cameraOptics(selected, selectedEntry) : null;
+  const drawing = Boolean(actions.cableDraft || actions.waypointCableId);
+  const liveGhost = placing && ghost?.entry.slug === placing.slug ? ghost : null;
+  const liveDogGhost = placingDog ? dogGhost : null;
 
-  const checkSpot = useCallback(
-    (entry: CatalogEntry, placement: Placement, id = "__new__") =>
-      occupiedBy(id, entry, placement, volumes, mountSurfaces),
-    [volumes, mountSurfaces],
-  );
-
-  const select = useCallback(
-    (id: string | null) => {
-      dispatch(deviceSelected(id));
-      const entry = id
-        ? catalog.get(devices.find((device) => device.id === id)?.catalogId ?? "")
-        : null;
-      if (id && entry?.camera) dispatch(viewWindowOpened(id));
-    },
-    [catalog, devices, dispatch],
-  );
-
-  const place = useCallback(
-    (entry: CatalogEntry, placement: Placement) => {
-      const id = nextDeviceId(
-        entry.type,
-        devices.map((device) => device.id),
-      );
-      dispatch(deviceAdded(newDevice(id, entry, placement, geometry.surfaces)));
-      if (entry.camera) dispatch(viewWindowOpened(id));
-      setGhost(null);
-    },
-    [devices, dispatch, geometry.surfaces],
-  );
-
-  const move = useCallback(
-    (id: string, placement: Placement) => {
-      const plan = planMove({ devices, catalog, surfaces: mountSurfaces }, id, placement);
-      if ("blockedBy" in plan) {
-        setBlockedBy(plan.blockedBy);
-        return false;
-      }
-      setBlockedBy(null);
-      dispatch(devicesMoved(plan.updates));
-      return true;
-    },
-    [catalog, devices, dispatch, mountSurfaces],
-  );
-
-  const addWaypoint = useCallback(
-    (point: Vec3) => {
-      if (!waypointCableId) return;
-      dispatch(cableWaypointAdded({ id: waypointCableId, point: [point[0], point[1], point[2]] }));
-    },
-    [dispatch, waypointCableId],
-  );
+  const clearGhosts = () => {
+    setGhost(null);
+    setDogGhost(null);
+  };
 
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
-    if (!placing || !event.dataTransfer.types.includes(CATALOG_DRAG_TYPE)) return;
+    if (!placingId || !event.dataTransfer.types.includes(CATALOG_DRAG_TYPE)) return;
     event.preventDefault();
+    if (placingDog) {
+      const next = pickerRef.current?.resolveDog(event.clientX, event.clientY) ?? null;
+      event.dataTransfer.dropEffect = next?.valid ? "copy" : "none";
+      setDogGhost(next);
+      return;
+    }
+    if (!placing) return;
     const next = pickerRef.current?.resolve(event.clientX, event.clientY, placing) ?? null;
     event.dataTransfer.dropEffect = next?.placement && !next.blockedBy ? "copy" : "none";
     setGhost(next);
@@ -236,27 +159,39 @@ export function Viewport({
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     const slug = event.dataTransfer.getData(CATALOG_DRAG_TYPE);
+    clearGhosts();
+    if (slug === DOG_SLUG) {
+      const target = pickerRef.current?.resolveDog(event.clientX, event.clientY);
+      if (target?.valid) actions.placeDog(target.point);
+      else dispatch(placementEnded());
+      return;
+    }
     const entry = catalog.get(slug);
     const target = entry ? pickerRef.current?.resolve(event.clientX, event.clientY, entry) : null;
-    setGhost(null);
-    if (entry && target?.placement && !target.blockedBy) place(entry, target.placement);
+    if (entry && target?.placement && !target.blockedBy) actions.place(entry, target.placement);
     else dispatch(placementEnded());
   };
 
-  const hint = blockedBy && !ghost ? copy.occupied(blockedBy) : hintFor(ghost, waypointCableId);
+  const hint = hintFor({
+    ghost: liveGhost,
+    dogGhost: liveDogGhost,
+    waypointCableId: actions.waypointCableId,
+    cableDraft: actions.cableDraft,
+    blockedBy: actions.blockedBy,
+  });
 
   return (
     <div
       className="relative min-h-[560px] flex-1 overflow-hidden rounded-lg border border-border bg-viewport"
       onDragOver={onDragOver}
-      onDragLeave={() => setGhost(null)}
+      onDragLeave={clearGhosts}
       onDrop={onDrop}
-      onPointerUp={() => setBlockedBy(null)}
+      onPointerUp={actions.clearBlocked}
     >
       <ModelErrorBoundary key={attempt} onRetry={() => setAttempt((value) => value + 1)}>
         <div
           className="absolute inset-0"
-          style={{ cursor: placing || waypointCableId ? "crosshair" : undefined }}
+          style={{ cursor: placingId || drawing ? "crosshair" : undefined }}
         >
           <EditorCanvas
             key={attempt}
@@ -271,19 +206,32 @@ export function Viewport({
             selectedId={selected?.id ?? null}
             selectedOptics={selectedOptics}
             coverage={selected ? null : coverage}
-            dog={dogScene}
+            dog={actions.dogScene}
             tool={tool}
             placing={placing}
-            waypointCableId={waypointCableId}
-            ghost={ghost}
+            placingDog={placingDog}
+            dogGhost={liveDogGhost}
+            cableDraft={actions.cableDraft}
+            waypointCableId={actions.waypointCableId}
+            ghost={liveGhost}
             pickerRef={pickerRef}
-            checkSpot={checkSpot}
+            checkSpot={actions.checkSpot}
+            checkDogSpot={actions.checkDogSpot}
             onLoaded={() => setLoaded(true)}
-            onSelect={select}
-            onMove={move}
-            onPlace={place}
+            onSelect={actions.select}
+            onMove={actions.move}
+            onPlace={(entry, placement) => {
+              actions.place(entry, placement);
+              setGhost(null);
+            }}
             onGhost={setGhost}
-            onWaypoint={addWaypoint}
+            onWaypoint={actions.addWaypoint}
+            onDogGhost={setDogGhost}
+            onDogPlace={(point) => {
+              actions.placeDog(point);
+              setDogGhost(null);
+            }}
+            onDogMove={actions.moveDog}
           />
         </div>
       </ModelErrorBoundary>

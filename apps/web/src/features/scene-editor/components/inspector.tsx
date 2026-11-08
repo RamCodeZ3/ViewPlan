@@ -1,6 +1,11 @@
 "use client";
 
-import { constrainToSurface, type FloorCoverage, type MountSurface } from "@sim/scene-engine";
+import {
+  constrainToSurface,
+  type FloorCoverage,
+  type MountSurface,
+  type Obstacle,
+} from "@sim/scene-engine";
 import { useState } from "react";
 
 import {
@@ -39,12 +44,14 @@ function PositionFields({
   surface,
   catalog,
   surfaces,
+  obstacles,
 }: {
   device: Device;
   entry: CatalogEntry;
   surface: MountSurface | null;
   catalog: ReadonlyMap<string, CatalogEntry>;
   surfaces: readonly MountSurface[];
+  obstacles: readonly Obstacle[];
 }) {
   const dispatch = useAppDispatch();
   const devices = useAppSelector(selectDeviceList);
@@ -54,7 +61,7 @@ function PositionFields({
     const target: [number, number, number] = [...device.position];
     target[{ x: 0, y: 1, z: 2 }[axis]] = value;
     const placement = constrainToSurface(target, surface, mountProfile(entry));
-    const plan = planMove({ devices, catalog, surfaces }, device.id, placement);
+    const plan = planMove({ devices, catalog, surfaces, obstacles }, device.id, placement);
     if ("blockedBy" in plan) {
       setBlockedBy(plan.blockedBy);
       return;
@@ -85,7 +92,13 @@ function PositionFields({
           onCommit={(v) => commit("z", v)}
         />
       </div>
-      {surface && <p className="m-0 text-xs text-text-subtle">{copy.mountedOn[surface.kind]}</p>}
+      {surface && (
+        <p className="m-0 text-xs text-text-subtle">
+          {surface.id.startsWith("object:")
+            ? copy.mountedOn.furniture
+            : copy.mountedOn[surface.kind]}
+        </p>
+      )}
       {blockedBy && (
         <p role="alert" className="m-0 text-xs text-danger-text">
           {editorCopy.viewport.occupied(blockedBy)}
@@ -137,16 +150,25 @@ function OrientationFields({ device }: { device: Device }) {
 
 export interface InspectorProps {
   catalog: ReadonlyMap<string, CatalogEntry>;
-  /** Room faces; enclosure faces are added here. */
+  /** Room faces, used to route cables. */
   surfaces: readonly MountSurface[];
+  /** Room faces and furniture tops; enclosure faces are added here. */
+  mountBase: readonly MountSurface[];
+  obstacles: readonly Obstacle[];
   coverage: FloorCoverage | null;
 }
 
-export function Inspector({ catalog, surfaces: roomSurfaces, coverage }: InspectorProps) {
+export function Inspector({
+  catalog,
+  surfaces: roomSurfaces,
+  mountBase,
+  obstacles,
+  coverage,
+}: InspectorProps) {
   const dispatch = useAppDispatch();
   const device = useAppSelector(selectSelectedDevice);
   const devices = useAppSelector(selectDeviceList);
-  const surfaces = useMountSurfaces(roomSurfaces, catalog);
+  const surfaces = useMountSurfaces(mountBase, catalog);
   const entry = device ? catalog.get(device.catalogId) : undefined;
 
   if (!device || !entry) {
@@ -179,6 +201,7 @@ export function Inspector({ catalog, surfaces: roomSurfaces, coverage }: Inspect
         surface={surface}
         catalog={catalog}
         surfaces={surfaces}
+        obstacles={obstacles}
       />
       {isCamera && entry.camera && (
         <>

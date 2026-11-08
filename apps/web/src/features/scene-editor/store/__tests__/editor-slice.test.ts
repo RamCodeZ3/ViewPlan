@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Device } from "../../types";
+import { DOG_ID, DOG_SLUG, type Device } from "../../types";
 import {
   cableConnected,
   cableRemoved,
@@ -10,7 +10,12 @@ import {
   devicesMoved,
   dogSeen,
   dogSitToggled,
-  dogToggled,
+  dogPlaced,
+  dogMoved,
+  dogRemoved,
+  cableDrawStarted,
+  cableDrawFrom,
+  cableDrawEnded,
   waypointModeChanged,
   deviceAdded,
   deviceRemoved,
@@ -221,20 +226,29 @@ describe("cables, dog and batched moves", () => {
     expect(state.dirty).toBe(true);
   });
 
-  it("keeps one cable per camera", () => {
+  it("keeps one cable per pair of devices, in either direction", () => {
     const state = editorReducer(
       withCable(),
-      cableConnected({
-        id: "K2",
-        from: "C1",
-        to: "R1",
-        path: [
-          [0, 0, 0],
-          [1, 0, 0],
-        ],
-      }),
+      cableConnected({ id: "K2", from: "R1", to: "C1", path: [] }),
     );
     expect(state.cables.map((item) => item.id)).toEqual(["K2"]);
+    const other = editorReducer(
+      withCable(),
+      cableConnected({ id: "K2", from: "C1", to: "R2", path: [] }),
+    );
+    expect(other.cables.map((item) => item.id)).toEqual(["K1", "K2"]);
+  });
+
+  it("draws a cable from A to B", () => {
+    let state = editorReducer(
+      editorReducer(initialEditorState, placementStarted("cam-dome-01")),
+      cableDrawStarted(),
+    );
+    expect(state.cableDraft).toEqual({ from: null });
+    expect(state.placingCatalogId).toBeNull();
+    state = editorReducer(state, cableDrawFrom("C1"));
+    expect(state.cableDraft).toEqual({ from: "C1" });
+    expect(editorReducer(state, cableDrawEnded()).cableDraft).toBeNull();
   });
 
   it("adds waypoints, reroutes and clears them", () => {
@@ -270,14 +284,23 @@ describe("cables, dog and batched moves", () => {
     expect(editorReducer(withCable(), cableRemoved("K1")).cables).toEqual([]);
   });
 
-  it("shows, sits and tracks the dog", () => {
-    let state = editorReducer(initialEditorState, dogToggled());
-    expect(state.dog).toEqual({ visible: true, sitting: false, seenBy: [] });
+  it("drops the dog sitting and selected, then walks, moves and removes it", () => {
+    let state = editorReducer(
+      editorReducer(initialEditorState, placementStarted(DOG_SLUG)),
+      dogPlaced([2, 3]),
+    );
+    expect(state.dog).toEqual({ visible: true, position: [2, 3], sitting: true, seenBy: [] });
+    expect(state.selectedId).toBe(DOG_ID);
+    expect(state.placingCatalogId).toBeNull();
     state = editorReducer(state, dogSitToggled());
-    expect(state.dog.sitting).toBe(true);
+    expect(state.dog.sitting).toBe(false);
+    state = editorReducer(state, dogMoved([1, 1]));
+    expect(state.dog.position).toEqual([1, 1]);
     state = editorReducer(state, dogSeen(["C1"]));
     const same = editorReducer(state, dogSeen(["C1"]));
     expect(same.dog).toBe(state.dog);
-    expect(editorReducer(state, dogToggled()).dog.visible).toBe(false);
+    state = editorReducer(state, dogRemoved());
+    expect(state.dog.visible).toBe(false);
+    expect(state.selectedId).toBeNull();
   });
 });

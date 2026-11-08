@@ -1,7 +1,7 @@
 import type { CatalogItemResponse, CatalogItemType } from "@sim/api-client";
 import type { MountProfile, SurfaceKind, Vec3 } from "@sim/scene-engine";
 
-export type CatalogTab = "camera" | "enclosure" | "conduit";
+export type CatalogTab = "camera" | "enclosure" | "conduit" | "demo";
 
 export interface CatalogEntry {
   slug: string;

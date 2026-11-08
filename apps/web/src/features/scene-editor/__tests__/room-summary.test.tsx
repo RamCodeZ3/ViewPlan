@@ -1,5 +1,4 @@
 import { act, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { computeFloorCoverage, type RoomSpecLike } from "@sim/scene-engine";
 import { describe, expect, it } from "vitest";
 
@@ -8,7 +7,7 @@ import { renderWithStore } from "@/test/render";
 import rectangular from "../../../../../../packages/room-spec/fixtures/valid/rectangular-room.json";
 import { DogPanel } from "../components/dog-panel";
 import { RoomSummary } from "../components/room-summary";
-import { cableConnected, deviceAdded, dogSeen } from "../store/editor-slice";
+import { cableConnected, deviceAdded, dogPlaced, dogSeen } from "../store/editor-slice";
 
 const spec = rectangular as unknown as RoomSpecLike;
 
@@ -67,17 +66,16 @@ describe("RoomSummary", () => {
 });
 
 describe("DogPanel", () => {
-  it("releases the dog, sits it and lists the cameras that see it", async () => {
-    const user = userEvent.setup();
-    const { store } = renderWithStore(<DogPanel disabled={false} />);
-    await user.click(screen.getByRole("button", { name: "Soltar perro" }));
+  it("lists the cameras that see the dog once it is in the room", () => {
+    const { store, container } = renderWithStore(<DogPanel />);
+    expect(container).toBeEmptyDOMElement();
+    act(() => {
+      store.dispatch(dogPlaced([2, 3]));
+    });
     expect(screen.getByText("Ninguna cámara ve al perro.")).toBeInTheDocument();
     act(() => {
       store.dispatch(dogSeen(["C1", "C3"]));
     });
     expect(screen.getByText("Lo ven: C1, C3")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Sentar" }));
-    expect(store.getState().editor.dog.sitting).toBe(true);
-    expect(screen.getByRole("button", { name: "Levantar" })).toBeInTheDocument();
   });
 });

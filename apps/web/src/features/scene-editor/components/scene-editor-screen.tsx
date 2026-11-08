@@ -80,7 +80,7 @@ export function SceneEditorScreen({
   const loadedRoomId = useAppSelector(selectEditorRoomId);
   const dirty = useAppSelector(selectIsDirty);
   const { save, isSaving, problem, clearProblem } = useSaveScene(roomId);
-  const mountSurfaces = useMountSurfaces(geometry?.surfaces ?? NO_SURFACES, catalog.bySlug);
+  const mountSurfaces = useMountSurfaces(geometry?.mountBase ?? NO_SURFACES, catalog.bySlug);
   const coverage = useRoomCoverage(spec, catalog.bySlug);
   useCableRouting(geometry?.surfaces ?? null);
 
@@ -101,7 +101,7 @@ export function SceneEditorScreen({
     () => {
       if (canSave) void save();
     },
-    { catalog: catalog.bySlug, surfaces: mountSurfaces },
+    { catalog: catalog.bySlug, surfaces: mountSurfaces, obstacles: geometry?.obstacles ?? [] },
   );
 
   const reload = async () => {
@@ -158,13 +158,19 @@ export function SceneEditorScreen({
           <SidePanel label={editorCopy.catalog.label} side="left">
             <NavigationTools />
             <CatalogPanel entries={catalog.entries} disabled={!ready} />
-            <DogPanel disabled={!ready} />
+            <DogPanel />
             {assistant}
           </SidePanel>
         }
         right={
           geometry ? (
-            <Inspector catalog={catalog.bySlug} surfaces={geometry.surfaces} coverage={coverage} />
+            <Inspector
+              catalog={catalog.bySlug}
+              surfaces={geometry.surfaces}
+              mountBase={geometry.mountBase}
+              obstacles={geometry.obstacles}
+              coverage={coverage}
+            />
           ) : null
         }
       >

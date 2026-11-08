@@ -47,7 +47,7 @@ function CableCard({ cable, surfaces }: { cable: Cable; surfaces: readonly Mount
     <div className="flex flex-col gap-2 rounded-md border border-warn-border bg-warn-bg p-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-semibold text-warn-text-strong">
-          {copy.title(cable.id, cable.to)}
+          {copy.title(cable.id, cable.from, cable.to)}
         </span>
         <span className="font-mono text-sm text-warn-text">{length.toFixed(2)} m</span>
       </div>
@@ -131,25 +131,21 @@ export interface CablingSectionProps {
   surfaces: readonly MountSurface[];
 }
 
-/** Cable of a camera to its enclosure, or the cables that reach an enclosure. */
+/** Cables that reach the selected device; a camera without cable can be wired from here. */
 export function CablingSection({ device, entry, catalog, surfaces }: CablingSectionProps) {
   const cables = useAppSelector(selectCables);
-  const outgoing = cables.find((cable) => cable.from === device.id);
-  const incoming = cables.filter((cable) => cable.to === device.id);
+  const attached = cables.filter((cable) => cable.from === device.id || cable.to === device.id);
 
-  if (!entry.camera && incoming.length === 0) return null;
+  if (!entry.camera && attached.length === 0) return null;
 
   return (
     <section aria-label={copy.label} className="flex flex-col gap-2">
       <SectionLabel as="p">{copy.label}</SectionLabel>
-      {entry.camera ? (
-        outgoing ? (
-          <CableCard cable={outgoing} surfaces={surfaces} />
-        ) : (
-          <ConnectForm camera={device} catalog={catalog} surfaces={surfaces} />
-        )
-      ) : (
-        <p className="m-0 text-xs text-text-muted">{copy.incoming(incoming.length)}</p>
+      {attached.map((cable) => (
+        <CableCard key={cable.id} cable={cable} surfaces={surfaces} />
+      ))}
+      {entry.camera && attached.length === 0 && (
+        <ConnectForm camera={device} catalog={catalog} surfaces={surfaces} />
       )}
     </section>
   );

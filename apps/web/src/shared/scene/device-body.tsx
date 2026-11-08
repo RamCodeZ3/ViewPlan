@@ -8,6 +8,9 @@ import { BoxGeometry, EdgesGeometry, Quaternion } from "three";
 
 import { sceneColors } from "@/shared/ui/theme";
 
+/** Small devices are hard to hit; this invisible margin makes them easy to grab. */
+const GRAB_MARGIN = 0.1;
+
 export type DeviceTone = "default" | "selected" | "ghost" | "invalid";
 
 export interface DeviceBodyProps {
@@ -54,6 +57,12 @@ export function DeviceBody({
 
   return (
     <group position={position as [number, number, number]} onPointerDown={onPointerDown}>
+      {onPointerDown && (
+        <mesh>
+          <sphereGeometry args={[Math.max(...size) / 2 + GRAB_MARGIN, 12, 8]} />
+          <meshBasicMaterial visible={false} />
+        </mesh>
+      )}
       <group quaternion={quaternion}>
         {type === "camera" ? (
           <mesh scale={[1, size[1] / (radius * 2), 1]}>

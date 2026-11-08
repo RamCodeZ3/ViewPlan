@@ -1,4 +1,4 @@
-import type { MountSurface } from "@sim/scene-engine";
+import type { MountSurface, Obstacle } from "@sim/scene-engine";
 import { useEffect } from "react";
 
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -6,7 +6,9 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import type { CatalogEntry } from "../services/catalog";
 import { aimStep, nudgePlacement, planMove, type NudgeDirection } from "../services/device-moves";
 import {
+  cableDrawEnded,
   deviceRemoved,
+  dogRemoved,
   deviceSelected,
   devicesMoved,
   deviceUpdated,
@@ -15,12 +17,15 @@ import {
   waypointModeChanged,
 } from "../store/editor-slice";
 import {
+  selectCableDraft,
   selectDeviceList,
   selectPlacingCatalogId,
   selectSelectedDevice,
+  selectSelectedDeviceId,
   selectViewWindow,
   selectWaypointCableId,
 } from "../store/selectors";
+import { DOG_ID } from "../types";
 
 const AIM_STEP = 5;
 const MOVE_STEP = 0.1;
@@ -40,6 +45,7 @@ export interface ShortcutScene {
   catalog: ReadonlyMap<string, CatalogEntry>;
   /** Room and enclosure faces. */
   surfaces: readonly MountSurface[];
+  obstacles?: readonly Obstacle[];
 }
 
 /**
@@ -53,6 +59,8 @@ export function useEditorShortcuts(onSave: () => void, scene?: ShortcutScene) {
   const viewWindow = useAppSelector(selectViewWindow);
   const placing = useAppSelector(selectPlacingCatalogId);
   const waypointCableId = useAppSelector(selectWaypointCableId);
+  const cableDraft = useAppSelector(selectCableDraft);
+  const selectedId = useAppSelector(selectSelectedDeviceId);
 
   useEffect(() => {
     const onArrow = (event: KeyboardEvent, direction: NudgeDirection) => {
@@ -69,7 +77,12 @@ export function useEditorShortcuts(onSave: () => void, scene?: ShortcutScene) {
       const placement = nudgePlacement(selected, entry, scene.surfaces, direction, MOVE_STEP);
       if (!placement) return;
       const plan = planMove(
-        { devices, catalog: scene.catalog, surfaces: scene.surfaces },
+        {
+          devices,
+          catalog: scene.catalog,
+          surfaces: scene.surfaces,
+          obstacles: scene.obstacles ?? [],
+        },
         selected.id,
         placement,
       );
@@ -89,18 +102,34 @@ export function useEditorShortcuts(onSave: () => void, scene?: ShortcutScene) {
         return;
       }
       if (event.key === "Escape") {
-        if (waypointCableId) dispatch(waypointModeChanged(null));
+        if (cableDraft) dispatch(cableDrawEnded());
+        else if (waypointCableId) dispatch(waypointModeChanged(null));
         else if (placing) dispatch(placementEnded());
         else if (viewWindow.mode === "max") dispatch(viewWindowModeChanged("mini"));
         else dispatch(deviceSelected(null));
         return;
       }
-      if ((event.key === "Delete" || event.key === "Backspace") && selected) {
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      if (selectedId === DOG_ID) {
+        event.preventDefault();
+        dispatch(dogRemoved());
+      } else if (selected) {
         event.preventDefault();
         dispatch(deviceRemoved(selected.id));
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [devices, dispatch, onSave, placing, scene, selected, viewWindow.mode, waypointCableId]);
+  }, [
+    cableDraft,
+    devices,
+    dispatch,
+    onSave,
+    placing,
+    scene,
+    selected,
+    selectedId,
+    viewWindow.mode,
+    waypointCableId,
+  ]);
 }

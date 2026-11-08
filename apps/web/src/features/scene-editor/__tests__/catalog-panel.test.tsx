@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { renderWithStore } from "@/test/render";
 
 import { CatalogPanel } from "../components/catalog-panel";
+import { toCatalogEntry } from "../services/catalog";
+import { DOG_SLUG } from "../types";
 import { entries } from "./fixtures";
 
 const card = (name: string) =>
@@ -53,5 +55,37 @@ describe("CatalogPanel", () => {
     renderWithStore(<CatalogPanel entries={entries} disabled />);
     expect(card("Dome 4MP")).toBeDisabled();
     expect(card("Dome 4MP")).toHaveAttribute("draggable", "false");
+  });
+});
+
+describe("CatalogPanel tools", () => {
+  const conduit = toCatalogEntry({
+    id: "conduit-20mm",
+    slug: "conduit-20mm",
+    type: "conduit",
+    name: "PVC conduit 20 mm",
+    modelUrl: null,
+    specs: { size: [0.02, 0.02, 1] },
+  });
+
+  it("starts drawing a cable from A to B when a cable is clicked", async () => {
+    const { store } = renderWithStore(
+      <CatalogPanel entries={[...entries, conduit]} disabled={false} />,
+    );
+    await userEvent.click(screen.getByRole("tab", { name: "Cables" }));
+    const cable = screen.getByRole("button", { name: /PVC conduit 20 mm\. Pulsa/ });
+    expect(cable).not.toHaveAttribute("draggable", "true");
+    await userEvent.click(cable);
+    expect(store.getState().editor.cableDraft).toEqual({ from: null });
+    expect(
+      screen.getByText("Tendiendo cable: elige A y luego B. Esc cancela."),
+    ).toBeInTheDocument();
+  });
+
+  it("offers the demo dog for placement", async () => {
+    const { store } = renderWithStore(<CatalogPanel entries={entries} disabled={false} />);
+    await userEvent.click(screen.getByRole("tab", { name: "Demo" }));
+    await userEvent.click(card("Perro"));
+    expect(store.getState().editor.placingCatalogId).toBe(DOG_SLUG);
   });
 });

@@ -4,6 +4,7 @@ import {
   hostSurface,
   type DeviceVolume,
   type MountSurface,
+  type Obstacle,
   type Placement,
   sub,
   type Vec3,
@@ -17,7 +18,10 @@ export type Catalog = ReadonlyMap<string, CatalogEntry>;
 
 const isEnclosure = (entry: CatalogEntry) => entry.type === "enclosure" || entry.type === "rack";
 
-/** Room faces plus the outer face of every enclosure, where cameras can also be installed. */
+/**
+ * Room faces (walls, floor, ceiling and furniture tops) plus the outer face of every enclosure,
+ * where cameras can also be installed. Enclosures only stand on room walls and floor.
+ */
 export function mountSurfacesFor(
   room: readonly MountSurface[],
   devices: readonly Device[],
@@ -27,6 +31,7 @@ export function mountSurfacesFor(
     const entry = catalog.get(device.catalogId);
     if (!entry || !isEnclosure(entry)) return [];
     const surface = deviceSurface(device, entry, room);
+    if (surface?.id.startsWith("object:")) return [];
     if (!surface) return [];
     return [hostSurface(volumeOf(device, entry, surface), surface)];
   });
@@ -66,9 +71,14 @@ export function occupiedBy(
   placement: Placement,
   others: readonly DeviceVolume[],
   surfaces: readonly MountSurface[],
+  obstacles: readonly Obstacle[] = [],
 ): string | null {
   const surface = surfaces.find((candidate) => candidate.id === placement.surfaceId) ?? null;
-  return findCollision(volumeOf({ id, position: placement.position }, entry, surface), others);
+  return findCollision(
+    volumeOf({ id, position: placement.position }, entry, surface),
+    others,
+    obstacles,
+  );
 }
 
 /** Cameras installed on an enclosure, which travel with it. */

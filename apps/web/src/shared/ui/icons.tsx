@@ -209,3 +209,25 @@ export function ImageIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function CableIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={1.8} {...props}>
+      <circle cx="5" cy="18" r="2" />
+      <circle cx="19" cy="6" r="2" />
+      <path d="M7 18h5a2 2 0 0 0 2-2V8a2 2 0 0 1 2-2h1" />
+    </Icon>
+  );
+}
+
+export function DogIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={1.8} {...props}>
+      <path d="M5 11h10l2-3h3v3l-2 2v6" />
+      <path d="M6 11v8" />
+      <path d="M10 15v4" />
+      <path d="M15 15v4" />
+      <path d="M5 11 3 8" />
+    </Icon>
+  );
+}

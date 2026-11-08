@@ -1,11 +1,20 @@
-import { constrainToSurface, type MountSurface } from "@sim/scene-engine";
+import {
+  boxFromObject,
+  constrainToSurface,
+  objectSurfaces,
+  type MountSurface,
+  type RoomSpecLike,
+} from "@sim/scene-engine";
 import { describe, expect, it } from "vitest";
 
-import { box, catalog, dome, surfaces as room } from "../../__tests__/fixtures";
+import rectangular from "../../../../../../../packages/room-spec/fixtures/valid/rectangular-room.json";
+import { box, catalog, dome, rack, surfaces as room } from "../../__tests__/fixtures";
 import type { Device } from "../../types";
 import { mountProfile } from "../catalog";
 import { aimStep, nudgePlacement, orientationOn, planMove } from "../device-moves";
 import { mountSurfacesFor } from "../mounting";
+
+const spec = rectangular as unknown as RoomSpecLike;
 
 const surface = (id: string, list: readonly MountSurface[] = room) =>
   list.find((candidate) => candidate.id === id)!;
@@ -57,6 +66,28 @@ describe("planMove", () => {
     expect("updates" in plan && plan.updates.map((update) => update.id)).toEqual(["R1", "C1"]);
     const moved = "updates" in plan ? plan.updates[1]! : null;
     expect(moved?.position[0]).toBeCloseTo(3.5);
+  });
+});
+
+describe("planMove with furniture", () => {
+  it("refuses to push an enclosure into a table of the generated room", () => {
+    const table = { id: "object:obj1", box: boxFromObject(spec.objects![0]!) };
+    const floor = surface("floor");
+    const devices: Device[] = [
+      { id: "R1", catalogId: rack.slug, position: [4, 0.185, 3.4], rotation: [0, 0, 0] },
+    ];
+    const inside = constrainToSurface([2, 0, 1.5], floor, mountProfile(rack));
+    expect(
+      planMove({ devices, catalog, surfaces: room, obstacles: [table] }, "R1", inside),
+    ).toEqual({
+      blockedBy: "object:obj1",
+    });
+    const top = objectSurfaces(spec)[0]!;
+    const onTop = constrainToSurface([2, 0.75, 1.5], top, mountProfile(rack));
+    expect(
+      "updates" in
+        planMove({ devices, catalog, surfaces: [...room, top], obstacles: [table] }, "R1", onTop),
+    ).toBe(true);
   });
 });
 

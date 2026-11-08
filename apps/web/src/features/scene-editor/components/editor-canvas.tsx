@@ -8,6 +8,7 @@ import {
   type MountSurface,
   type Placement,
   type RoomOccluders,
+  type Vec2,
   type Vec3,
   type WalkArea,
 } from "@sim/scene-engine";
@@ -21,18 +22,18 @@ import { RoomModel } from "@/shared/scene/room-model";
 import { colors } from "@/shared/ui/theme";
 
 import type { CatalogEntry } from "../services/catalog";
-import { intersectPlane } from "../services/interaction";
+import type { DogPose } from "../services/dog";
 import { deviceMount, deviceSurface } from "../services/placement";
-import type { Cable, Device, EditorTool } from "../types";
+import { DOG_ID, type Cable, type CableDraft, type Device, type EditorTool } from "../types";
 import { CableLine } from "./cable-line";
 import { CameraFrustumView } from "./camera-frustum-view";
 import { CoverageOverlay } from "./coverage-overlay";
 import { DeviceMarker } from "./device-marker";
+import { DogModel } from "./dog-model";
 import { DogSimulator } from "./dog-simulator";
-import { MoveGizmo, type GizmoAxis } from "./move-gizmo";
-import { SceneBridge, type Press, type ScenePicker } from "./scene-bridge";
+import { SceneBridge, type DogGhost, type Press, type ScenePicker } from "./scene-bridge";
 
-export type { ScenePicker } from "./scene-bridge";
+export type { DogGhost, ScenePicker } from "./scene-bridge";
 
 export interface Ghost {
   entry: CatalogEntry;
@@ -44,12 +45,16 @@ export interface Ghost {
 }
 
 export interface DogScene {
+  position: Vec2;
   sitting: boolean;
+  selected: boolean;
   area: WalkArea;
   occluders: RoomOccluders;
   cameras: ReadonlyArray<{ id: string; optics: CameraOptics }>;
   seenBy: readonly string[];
   onSeen: (cameraIds: string[]) => void;
+  onToggle: () => void;
+  onRemove: () => void;
 }
 
 export interface EditorCanvasProps {
@@ -69,10 +74,14 @@ export interface EditorCanvasProps {
   dog: DogScene | null;
   tool: EditorTool;
   placing: CatalogEntry | null;
+  placingDog: boolean;
+  dogGhost: DogGhost | null;
+  cableDraft: CableDraft | null;
   waypointCableId: string | null;
   ghost: Ghost | null;
   pickerRef: MutableRefObject<ScenePicker | null>;
   checkSpot: (entry: CatalogEntry, placement: Placement, id?: string) => string | null;
+  checkDogSpot: (point: Vec2) => boolean;
   onLoaded: () => void;
   onSelect: (id: string | null) => void;
   /** Applies a move; returns false when the spot is taken. */
@@ -80,6 +89,9 @@ export interface EditorCanvasProps {
   onPlace: (entry: CatalogEntry, placement: Placement) => void;
   onGhost: (ghost: Ghost | null) => void;
   onWaypoint: (point: Vec3) => void;
+  onDogGhost: (ghost: DogGhost | null) => void;
+  onDogPlace: (point: Vec2) => void;
+  onDogMove: (point: Vec2) => void;
 }
 
 const LEFT_BUTTON: Record<EditorTool, MOUSE> = {
@@ -87,6 +99,12 @@ const LEFT_BUTTON: Record<EditorTool, MOUSE> = {
   zoom: MOUSE.DOLLY,
   pan: MOUSE.PAN,
 };
+
+const ghostPose = (point: Vec2): DogPose => ({
+  walker: { position: point, heading: 0, target: null, rest: 1 },
+  sitting: true,
+  clock: 0,
+});
 
 export function EditorCanvas(props: EditorCanvasProps) {
   const { mountSurfaces, bounds, height, devices, catalog, selectedId, selectedOptics, ghost } =
@@ -114,29 +132,12 @@ export function EditorCanvas(props: EditorCanvasProps) {
     [devices, catalog, mountSurfaces],
   );
 
-  const selected = placed.find(({ device }) => device.id === selectedId) ?? null;
+  const drawingFrom = props.cableDraft?.from ?? null;
   const seenBy = new Set(props.dog?.seenBy ?? []);
 
   const onDevicePointerDown = (id: string) => (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
     pressRef.current = { deviceId: id };
-  };
-
-  const onAxisDown = (axis: GizmoAxis, event: ThreeEvent<PointerEvent>) => {
-    if (!selected?.surface) return;
-    const start = intersectPlane(
-      {
-        origin: [event.ray.origin.x, event.ray.origin.y, event.ray.origin.z],
-        direction: [event.ray.direction.x, event.ray.direction.y, event.ray.direction.z],
-      },
-      selected.device.position,
-      selected.surface.normal,
-    );
-    if (!start) return;
-    pressRef.current = {
-      deviceId: selected.device.id,
-      gizmo: { axis, surface: selected.surface, start, origin: selected.device.position },
-    };
   };
 
   const ghostSurface = ghost?.placement
@@ -181,7 +182,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
             position={device.position}
             mount={mount}
             rotation={device.rotation}
-            tone={device.id === selectedId ? "selected" : "default"}
+            tone={device.id === selectedId || device.id === drawingFrom ? "selected" : "default"}
             onPointerDown={onDevicePointerDown(device.id)}
           />
           {entry.camera && (
@@ -203,21 +204,20 @@ export function EditorCanvas(props: EditorCanvasProps) {
       ))}
       {props.dog && (
         <DogSimulator
-          area={props.dog.area}
-          occluders={props.dog.occluders}
-          sitting={props.dog.sitting}
-          cameras={props.dog.cameras}
-          onSeen={props.dog.onSeen}
+          {...props.dog}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            pressRef.current = { deviceId: DOG_ID };
+          }}
+        />
+      )}
+      {props.dogGhost && (
+        <DogModel
+          pose={ghostPose(props.dogGhost.point)}
+          tone={props.dogGhost.valid ? "ghost" : "invalid"}
         />
       )}
       {selectedOptics && <CameraFrustumView optics={selectedOptics} surfaces={props.surfaces} />}
-      {selected?.surface && !props.waypointCableId && (
-        <MoveGizmo
-          position={selected.device.position}
-          surface={selected.surface}
-          onAxisDown={onAxisDown}
-        />
-      )}
       {ghost && ghostPosition && (
         <DeviceBody
           type={ghost.entry.type}

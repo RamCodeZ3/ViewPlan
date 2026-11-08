@@ -24,13 +24,20 @@ export const editorCopy = {
   catalog: {
     label: "Catálogo",
     tabsLabel: "Tipo de dispositivo",
-    tabs: { camera: "Cámaras", enclosure: "Gabinetes", conduit: "Conductos" },
+    tabs: { camera: "Cámaras", enclosure: "Gabinetes", conduit: "Cables", demo: "Demo" },
     searchLabel: "Buscar en el catálogo",
     searchPlaceholder: "Buscar modelo",
     caption: "Arrastra un modelo a la sala para colocarlo.",
     placing: (name: string) => `Haz clic en la sala para colocar ${name}. Esc cancela.`,
     empty: "No hay modelos que coincidan.",
     cardLabel: (name: string) => `${name}. Arrastra a la sala o pulsa Enter para colocarlo.`,
+    cableCardLabel: (name: string) =>
+      `${name}. Pulsa y luego haz clic en dos dispositivos para tender el cable.`,
+    cableCaption: "Pulsa un cable y haz clic en el punto A y luego en el punto B.",
+    drawing: "Tendiendo cable: elige A y luego B. Esc cancela.",
+    dogName: "Perro",
+    dogSpecs: "Demostración · aparece sentado",
+    dogCaption: "Suelta el perro en el piso para comprobar qué cámaras lo detectan.",
     cameraSpecs: (h: number, v: number, range: number) => `${h}°×${v}° · ${range} m`,
     deviceSpecs: (w: number, h: number, d: number) =>
       `${w.toFixed(2)} × ${h.toFixed(2)} × ${d.toFixed(2)} m`,
@@ -43,15 +50,16 @@ export const editorCopy = {
     notReady: "Esta sala todavía no tiene un modelo 3D.",
     generate: "Generar sala",
     invalidDrop: "Este dispositivo no se puede montar ahí.",
-    occupied: (id: string) => `Ese lugar ya lo ocupa ${id}.`,
+    occupied: (id: string) =>
+      id.startsWith("object:") ? "Ahí hay un mueble de la sala." : `Ese lugar ya lo ocupa ${id}.`,
+    cableFrom: "Haz clic en el dispositivo de inicio del cable (A) · Esc cancela",
+    cableTo: (from: string) => `Desde ${from}: haz clic en el dispositivo de destino (B)`,
+    dogDrop: "Suelta el perro aquí",
+    dogBlocked: "El perro no cabe ahí",
     waypointHint: (id: string) =>
       `Haz clic en una pared o en el techo para que ${id} pase por ahí · Esc termina`,
-    keysHint: "Flechas: apuntar · Mayús + flechas: mover por la superficie",
+    keysHint: "Arrastra para mover · Flechas: apuntar · Mayús + flechas: deslizar",
     updating: "Actualizando el modelo de la sala…",
-  },
-  gizmo: {
-    wall: { u: "↔ muro", v: "↕ altura" },
-    flat: { u: "X", v: "Z" },
   },
   markerLabel: (id: string, seesDog = false) =>
     `Seleccionar la cámara ${id} y abrir su vista${seesDog ? " (ve al perro)" : ""}`,
@@ -75,6 +83,7 @@ export const editorCopy = {
       ceiling: "Montado en techo",
       floor: "Sobre el piso",
       device: "Montado sobre un gabinete",
+      furniture: "Sobre un mueble",
     },
     aimHint: "Usa las flechas para apuntar (Mayús + flechas mueve la cámara).",
     viewFrom: "Ver desde esta cámara",
@@ -83,7 +92,7 @@ export const editorCopy = {
   cables: {
     label: "Cableado",
     pill: (id: string, length: number) => `${id} · ${length.toFixed(1)} m`,
-    title: (id: string, target: string) => `${id} → ${target}`,
+    title: (id: string, from: string, to: string) => `${id} · ${from} → ${to}`,
     detail: (turns: number, waypoints: number) =>
       [
         `Por pared y techo · ${turns} ${turns === 1 ? "giro" : "giros"}`,
@@ -101,8 +110,6 @@ export const editorCopy = {
     extending: "Haz clic en una pared…",
     clearWaypoints: "Quitar puntos de paso",
     remove: "Quitar cable",
-    incoming: (count: number) =>
-      `${count} ${count === 1 ? "cable llega" : "cables llegan"} a este gabinete`,
   },
   summary: {
     label: "Resumen de la sala",
@@ -122,10 +129,9 @@ export const editorCopy = {
   },
   dog: {
     label: "Demostración",
-    show: "Soltar perro",
-    hide: "Quitar perro",
     sit: "Sentar",
-    stand: "Levantar",
+    walk: "Pasear",
+    remove: "Quitar perro",
     seenBy: (ids: readonly string[]) =>
       ids.length === 0 ? "Ninguna cámara ve al perro." : `Lo ven: ${ids.join(", ")}`,
     caption: "Un perro pasea por la sala para comprobar qué cámaras lo detectan.",

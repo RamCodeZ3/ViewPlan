@@ -1,6 +1,7 @@
 import {
   moveAcrossSurfaces,
   type MountSurface,
+  type Obstacle,
   type Placement,
   type Vec3,
 } from "@sim/scene-engine";
@@ -36,11 +37,14 @@ export interface MoveContext {
   catalog: Catalog;
   /** Room surfaces plus enclosure faces. */
   surfaces: readonly MountSurface[];
+  /** Furniture of the generated room, which devices may not go through. */
+  obstacles?: readonly Obstacle[];
 }
 
 /**
- * Updates needed to move a device to a placement: refuses spots taken by another device, turns a
- * camera that lands on a new surface, and carries the cameras installed on a moving enclosure.
+ * Updates needed to move a device to a placement: refuses spots taken by another device or by
+ * furniture, turns a camera that lands on a new surface, and carries the cameras installed on a
+ * moving enclosure.
  */
 export function planMove(context: MoveContext, id: string, placement: Placement): MovePlan {
   const device = context.devices.find((candidate) => candidate.id === id);
@@ -54,7 +58,7 @@ export function planMove(context: MoveContext, id: string, placement: Placement)
     context.catalog,
     context.surfaces,
   );
-  const blockedBy = occupiedBy(id, entry, placement, others, context.surfaces);
+  const blockedBy = occupiedBy(id, entry, placement, others, context.surfaces, context.obstacles);
   if (blockedBy) return { blockedBy };
 
   const before = deviceSurface(device, entry, context.surfaces);

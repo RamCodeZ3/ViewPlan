@@ -20,6 +20,7 @@ export const selectPlacingCatalogId = (state: WithEditor) => state.editor.placin
 export const selectCables = (state: WithEditor) => state.editor.cables;
 export const selectWaypointCableId = (state: WithEditor) => state.editor.waypointCableId;
 export const selectDog = (state: WithEditor) => state.editor.dog;
+export const selectCableDraft = (state: WithEditor) => state.editor.cableDraft;
 export const selectDeviceList = createSelector([selectDevices], (devices) =>
   Object.values(devices),
 );

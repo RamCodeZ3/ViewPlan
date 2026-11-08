@@ -35,7 +35,7 @@ export function CameraViewWindow() {
   const catalog = useCatalogEntries();
   const dog = useAppSelector(selectDog);
   const surfaces = useMemo(
-    () => (geometry ? mountSurfacesFor(geometry.surfaces, devices, catalog.bySlug) : []),
+    () => (geometry ? mountSurfacesFor(geometry.mountBase, devices, catalog.bySlug) : []),
     [geometry, devices, catalog.bySlug],
   );
 

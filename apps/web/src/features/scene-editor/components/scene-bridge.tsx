@@ -1,18 +1,12 @@
 "use client";
 
 import { useThree } from "@react-three/fiber";
-import {
-  dot,
-  moveAcrossSurfaces,
-  raycastSurfaces,
-  type MountSurface,
-  type Vec3,
-} from "@sim/scene-engine";
+import { raycastSurfaces, type Vec2 } from "@sim/scene-engine";
 import { useCallback, useEffect, useLayoutEffect, useRef, type MutableRefObject } from "react";
 import type { Camera } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
-import { mountProfile, type CatalogEntry } from "../services/catalog";
+import type { CatalogEntry } from "../services/catalog";
 import {
   CLICK_TOLERANCE_PX,
   intersectPlane,
@@ -20,19 +14,18 @@ import {
   type Ray,
 } from "../services/interaction";
 import { resolvePlacement } from "../services/placement";
+import { DOG_ID } from "../types";
 import type { EditorCanvasProps, Ghost } from "./editor-canvas";
-import type { GizmoAxis } from "./move-gizmo";
+
+export interface DogGhost {
+  point: Vec2;
+  valid: boolean;
+}
 
 export interface ScenePicker {
   ray: (clientX: number, clientY: number) => Ray | null;
   resolve: (clientX: number, clientY: number, entry: CatalogEntry) => Ghost;
-}
-
-interface GizmoDrag {
-  axis: GizmoAxis;
-  surface: MountSurface;
-  start: Vec3;
-  origin: Vec3;
+  resolveDog: (clientX: number, clientY: number) => DogGhost | null;
 }
 
 export interface Press {
@@ -40,44 +33,15 @@ export interface Press {
   y: number;
   deviceId: string | null;
   fromMarker: boolean;
-  wasSelected: boolean;
-  gizmo: GizmoDrag | null;
   dragging: boolean;
 }
 
 const WAYPOINT_KINDS = new Set(["wall", "ceiling"]);
 
-/** Point the dragged axis reaches under the pointer, measured in the gizmo surface plane. */
-function gizmoTarget(gizmo: GizmoDrag, pointer: Ray): Vec3 | null {
-  const hit = intersectPlane(pointer, gizmo.origin, gizmo.surface.normal);
-  if (!hit) return null;
-  const direction = gizmo.axis === "u" ? gizmo.surface.u : gizmo.surface.v;
-  const delta =
-    (hit[0] - gizmo.start[0]) * direction[0] +
-    (hit[1] - gizmo.start[1]) * direction[1] +
-    (hit[2] - gizmo.start[2]) * direction[2];
-  return [
-    gizmo.origin[0] + direction[0] * delta,
-    gizmo.origin[1] + direction[1] * delta,
-    gizmo.origin[2] + direction[2] * delta,
-  ];
-}
-
 /**
- * After a gizmo drag goes around an edge, keep dragging on the new surface along the axis that
- * continues the motion.
+ * Pointer handling for the overview: placing devices and the dog, selecting, dragging any device
+ * freely onto walls and ceiling, drawing cables and adding cable waypoints.
  */
-function continueOn(previous: GizmoDrag, next: MountSurface, position: Vec3, pointer: Ray) {
-  const start = intersectPlane(pointer, position, next.normal);
-  if (!start) return null;
-  const axis: GizmoAxis =
-    Math.abs(dot(next.u, previous.surface.normal)) >= Math.abs(dot(next.v, previous.surface.normal))
-      ? "u"
-      : "v";
-  return { axis, surface: next, start, origin: position };
-}
-
-/** Pointer handling for the overview: placing, selecting, dragging and adding cable waypoints. */
 export function SceneBridge({
   pickerRef,
   controlsRef,
@@ -117,12 +81,22 @@ export function SceneBridge({
     [ray],
   );
 
+  const resolveDog = useCallback(
+    (clientX: number, clientY: number): DogGhost | null => {
+      const hit = intersectPlane(ray(clientX, clientY), [0, 0, 0], [0, 1, 0]);
+      if (!hit) return null;
+      const point: Vec2 = [hit[0], hit[2]];
+      return { point, valid: latest.current.checkDogSpot(point) };
+    },
+    [ray],
+  );
+
   useEffect(() => {
-    pickerRef.current = { ray, resolve };
+    pickerRef.current = { ray, resolve, resolveDog };
     return () => {
       pickerRef.current = null;
     };
-  }, [pickerRef, ray, resolve]);
+  }, [pickerRef, ray, resolve, resolveDog]);
 
   useEffect(() => {
     let press: Press | null = null;
@@ -141,58 +115,22 @@ export function SceneBridge({
         y: event.clientY,
         deviceId: pending.deviceId ?? null,
         fromMarker: pending.fromMarker ?? false,
-        wasSelected: pending.deviceId != null && pending.deviceId === latest.current.selectedId,
-        gizmo: pending.gizmo ?? null,
         dragging: false,
       };
-      if (press.gizmo) setControls(false);
+      if (press.deviceId && !latest.current.cableDraft) setControls(false);
     };
 
-    const dragGizmo = (drag: Press, device: { id: string }, entry: CatalogEntry, pointer: Ray) => {
-      const gizmo = drag.gizmo;
-      const target = gizmo ? gizmoTarget(gizmo, pointer) : null;
-      if (!gizmo || !target) return;
-      const { mountSurfaces, onMove } = latest.current;
-      const placement = moveAcrossSurfaces(
-        target,
-        gizmo.surface,
-        mountSurfaces,
-        mountProfile(entry),
-      );
-      if (!onMove(device.id, placement) || placement.surfaceId === gizmo.surface.id) return;
-      const next = mountSurfaces.find((surface) => surface.id === placement.surfaceId);
-      const continued = next ? continueOn(gizmo, next, placement.position, pointer) : null;
-      if (continued) drag.gizmo = continued;
-    };
-
-    const onMove = (event: PointerEvent) => {
+    const dragTo = (deviceId: string, clientX: number, clientY: number) => {
       const current = latest.current;
-      if (current.placing && !press) {
-        if (event.target === element)
-          current.onGhost(resolve(event.clientX, event.clientY, current.placing));
+      if (deviceId === DOG_ID) {
+        const ghost = resolveDog(clientX, clientY);
+        if (ghost?.valid) current.onDogMove(ghost.point);
         return;
       }
-      if (!press) return;
-      const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
-      if (
-        !press.dragging &&
-        moved > CLICK_TOLERANCE_PX &&
-        (press.gizmo || press.wasSelected || press.fromMarker)
-      ) {
-        press.dragging = true;
-        setControls(false);
-      }
-      if (!press.dragging) return;
-
-      const device = current.devices.find((candidate) => candidate.id === press?.deviceId);
+      const device = current.devices.find((candidate) => candidate.id === deviceId);
       const entry = device ? current.catalog.get(device.catalogId) : undefined;
       if (!device || !entry) return;
-      const pointerRay = ray(event.clientX, event.clientY);
-
-      if (press.gizmo) {
-        dragGizmo(press, device, entry, pointerRay);
-        return;
-      }
+      const pointerRay = ray(clientX, clientY);
       const surfaces = current.mountSurfaces.filter(
         (surface) => surface.id !== `device:${device.id}`,
       );
@@ -201,11 +139,49 @@ export function SceneBridge({
       if (placement) current.onMove(device.id, placement);
     };
 
+    const onMove = (event: PointerEvent) => {
+      const current = latest.current;
+      if (!press) {
+        if (event.target !== element) return;
+        if (current.placingDog) current.onDogGhost(resolveDog(event.clientX, event.clientY));
+        else if (current.placing)
+          current.onGhost(resolve(event.clientX, event.clientY, current.placing));
+        return;
+      }
+      if (!press.deviceId || current.cableDraft) return;
+      const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
+      if (!press.dragging && moved > CLICK_TOLERANCE_PX) {
+        press.dragging = true;
+        setControls(false);
+        if (current.selectedId !== press.deviceId) current.onSelect(press.deviceId);
+      }
+      if (press.dragging) dragTo(press.deviceId, event.clientX, event.clientY);
+    };
+
     const addWaypoint = (event: PointerEvent) => {
       const current = latest.current;
       const pointerRay = ray(event.clientX, event.clientY);
       const hit = raycastSurfaces(pointerRay.origin, pointerRay.direction, current.surfaces);
       if (hit && WAYPOINT_KINDS.has(hit.surface.kind)) current.onWaypoint(hit.point);
+    };
+
+    const onClick = (event: PointerEvent, deviceId: string | null) => {
+      const current = latest.current;
+      if (current.waypointCableId) {
+        addWaypoint(event);
+        return;
+      }
+      if (current.placingDog) {
+        const ghost = resolveDog(event.clientX, event.clientY);
+        if (ghost?.valid) current.onDogPlace(ghost.point);
+        return;
+      }
+      if (current.placing) {
+        const ghost = resolve(event.clientX, event.clientY, current.placing);
+        if (ghost.placement && !ghost.blockedBy) current.onPlace(current.placing, ghost.placement);
+        return;
+      }
+      current.onSelect(deviceId);
     };
 
     const onUp = (event: PointerEvent) => {
@@ -216,22 +192,7 @@ export function SceneBridge({
       if (finished.dragging || finished.fromMarker) return;
       const moved = Math.hypot(event.clientX - finished.x, event.clientY - finished.y);
       if (moved > CLICK_TOLERANCE_PX) return;
-
-      const current = latest.current;
-      if (current.waypointCableId) {
-        addWaypoint(event);
-        return;
-      }
-      if (current.placing) {
-        const ghost = resolve(event.clientX, event.clientY, current.placing);
-        if (ghost.placement && !ghost.blockedBy) current.onPlace(current.placing, ghost.placement);
-        return;
-      }
-      if (finished.deviceId) {
-        current.onSelect(finished.deviceId);
-        return;
-      }
-      current.onSelect(null);
+      onClick(event, finished.deviceId);
     };
 
     window.addEventListener("pointerdown", onDown);
@@ -242,7 +203,7 @@ export function SceneBridge({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  }, [controlsRef, element, pressRef, ray, resolve]);
+  }, [controlsRef, element, pressRef, ray, resolve, resolveDog]);
 
   return null;
 }

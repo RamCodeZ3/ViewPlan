@@ -1,7 +1,9 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
+import { DOG_ID } from "../types";
 import type {
   Cable,
+  CableDraft,
   Device,
   DogState,
   EditorTool,
@@ -23,6 +25,7 @@ export interface EditorState {
   /** Cable that takes the next click on a wall as a waypoint. */
   waypointCableId: string | null;
   dog: DogState;
+  cableDraft: CableDraft | null;
 }
 
 export const initialEditorState: EditorState = {
@@ -36,7 +39,8 @@ export const initialEditorState: EditorState = {
   dirty: false,
   version: null,
   waypointCableId: null,
-  dog: { visible: false, sitting: false, seenBy: [] },
+  dog: { visible: false, position: null, sitting: false, seenBy: [] },
+  cableDraft: null,
 };
 
 const closedViewWindow = { deviceId: null, mode: "closed" } as const;
@@ -103,7 +107,12 @@ const editorSlice = createSlice({
     cableConnected(state, action: PayloadAction<Cable>) {
       state.cables = [
         ...state.cables.filter(
-          (cable) => cable.id !== action.payload.id && cable.from !== action.payload.from,
+          (cable) =>
+            cable.id !== action.payload.id &&
+            !(
+              (cable.from === action.payload.from && cable.to === action.payload.to) ||
+              (cable.from === action.payload.to && cable.to === action.payload.from)
+            ),
         ),
         action.payload,
       ];
@@ -134,10 +143,22 @@ const editorSlice = createSlice({
     },
     waypointModeChanged(state, action: PayloadAction<string | null>) {
       state.waypointCableId = action.payload;
-      if (action.payload) state.placingCatalogId = null;
+      if (action.payload) {
+        state.placingCatalogId = null;
+        state.cableDraft = null;
+      }
     },
-    dogToggled(state) {
-      state.dog = { visible: !state.dog.visible, sitting: false, seenBy: [] };
+    dogPlaced(state, action: PayloadAction<[number, number]>) {
+      state.dog = { visible: true, position: action.payload, sitting: true, seenBy: [] };
+      state.placingCatalogId = null;
+      state.selectedId = DOG_ID;
+    },
+    dogMoved(state, action: PayloadAction<[number, number]>) {
+      state.dog.position = action.payload;
+    },
+    dogRemoved(state) {
+      state.dog = { ...initialEditorState.dog };
+      if (state.selectedId === DOG_ID) state.selectedId = null;
     },
     dogSitToggled(state) {
       state.dog.sitting = !state.dog.sitting;
@@ -145,9 +166,21 @@ const editorSlice = createSlice({
     dogSeen(state, action: PayloadAction<string[]>) {
       if (!sameIds(state.dog.seenBy, action.payload)) state.dog.seenBy = action.payload;
     },
+    cableDrawStarted(state) {
+      state.cableDraft = { from: null };
+      state.placingCatalogId = null;
+      state.waypointCableId = null;
+    },
+    cableDrawFrom(state, action: PayloadAction<string>) {
+      if (state.cableDraft) state.cableDraft.from = action.payload;
+    },
+    cableDrawEnded(state) {
+      state.cableDraft = null;
+    },
     placementStarted(state, action: PayloadAction<string>) {
       state.placingCatalogId = action.payload;
       state.waypointCableId = null;
+      state.cableDraft = null;
     },
     placementEnded(state) {
       state.placingCatalogId = null;
@@ -167,6 +200,7 @@ const editorSlice = createSlice({
       state.version = action.payload.version;
       state.dirty = false;
       state.waypointCableId = null;
+      state.cableDraft = null;
     },
     sceneSaved(state, action: PayloadAction<number>) {
       state.version = action.payload;
@@ -187,8 +221,13 @@ export const {
   cableWaypointAdded,
   cableWaypointsCleared,
   waypointModeChanged,
-  dogToggled,
+  dogPlaced,
+  dogMoved,
+  dogRemoved,
   dogSitToggled,
+  cableDrawStarted,
+  cableDrawFrom,
+  cableDrawEnded,
   dogSeen,
   toolChanged,
   viewWindowOpened,

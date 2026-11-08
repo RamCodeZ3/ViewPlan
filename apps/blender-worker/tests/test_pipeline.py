@@ -12,9 +12,11 @@ from alembic.config import Config
 from modules.generation.application.pipeline import UNEXPECTED_FAILURE
 from modules.generation.domain.entities import (
     Generation,
+    GenerationKind,
     GenerationStatus,
     ImageInput,
     ReferenceMeasure,
+    RoomIntent,
 )
 from modules.generation.infrastructure.repository import SqlAlchemyGenerationRepository
 from modules.projects.domain.entities import Project
@@ -56,6 +58,11 @@ class Events:
 
 
 class ExplodingAi:
+    async def revise_room(
+        self, spec: RoomSpec, images: list[ImageInput], instruction: str, intent: RoomIntent
+    ) -> RoomSpec:
+        raise RuntimeError("unexpected SDK bug")
+
     async def interpret_room(
         self, images: list[ImageInput], prompt: str, reference: ReferenceMeasure
     ) -> RoomSpec:
@@ -63,6 +70,11 @@ class ExplodingAi:
 
 
 class StaticAi:
+    async def revise_room(
+        self, spec: RoomSpec, images: list[ImageInput], instruction: str, intent: RoomIntent
+    ) -> RoomSpec:
+        return SPEC
+
     async def interpret_room(
         self, images: list[ImageInput], prompt: str, reference: ReferenceMeasure
     ) -> RoomSpec:
@@ -137,3 +149,30 @@ async def test_unexpected_errors_mark_the_generation_failed(factory: async_sessi
     assert generation is not None
     assert generation.status is GenerationStatus.FAILED
     assert generation.error == UNEXPECTED_FAILURE
+
+
+async def test_text_revision_interpret_then_build(factory: async_sessionmaker) -> None:  # type: ignore[type-arg]
+    generation_id, room_id = await _queued_generation(factory)
+    async with factory() as session:
+        rooms = SqlAlchemyRoomRepository(session)
+        room = await rooms.get(room_id)
+        assert room is not None
+        room.spec = SPEC
+        await rooms.save(room)
+        generations = SqlAlchemyGenerationRepository(session)
+        generation = await generations.get(generation_id)
+        assert generation is not None
+        generation.kind = GenerationKind.REVISION
+        generation.intent = "update"
+        generation.image_keys = []
+        generation.reference = None
+        await generations.save(generation)
+        await session.commit()
+    storage = Storage()
+    await _pipeline(factory, StaticAi(), storage).interpret(generation_id)
+    async with factory() as session:
+        revised = await SqlAlchemyGenerationRepository(session).get(generation_id)
+    assert revised is not None
+    assert revised.status is GenerationStatus.COMPLETED
+    assert revised.kind is GenerationKind.REVISION
+    assert revised.intent == "update"

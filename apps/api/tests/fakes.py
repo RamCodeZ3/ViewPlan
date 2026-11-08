@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import UUID
 
 from modules.catalog.domain.entities import CatalogItem, CatalogItemType
-from modules.generation.domain.entities import Generation, ImageInput, ReferenceMeasure
+from modules.generation.domain.entities import Generation, ImageInput, ReferenceMeasure, RoomIntent
 from modules.generation.domain.errors import InterpretationFailed, RoomBuildFailed
 from modules.generation.domain.ports import RoomSnapshot
 from modules.installations.domain.entities import Installation
@@ -219,6 +219,15 @@ class FakeAiProvider:
     def __init__(self, result: RoomSpec | InterpretationFailed) -> None:
         self.result = result
         self.calls: list[tuple[list[ImageInput], str, ReferenceMeasure]] = []
+        self.revisions: list[tuple[RoomSpec, list[ImageInput], str, RoomIntent]] = []
+
+    async def revise_room(
+        self, spec: RoomSpec, images: list[ImageInput], instruction: str, intent: RoomIntent
+    ) -> RoomSpec:
+        self.revisions.append((spec, images, instruction, intent))
+        if isinstance(self.result, InterpretationFailed):
+            raise self.result
+        return self.result
 
     async def interpret_room(
         self, images: list[ImageInput], prompt: str, reference: ReferenceMeasure
@@ -300,3 +309,13 @@ class FakeInstallationRepository:
         if stored is None or stored.version != expected_version:
             raise StaleInstallation(installation.room_id, expected_version)
         self.items[installation.room_id] = replace(installation)
+
+
+class FakeIntentClassifier:
+    def __init__(self, intent: RoomIntent) -> None:
+        self.intent = intent
+        self.messages: list[str] = []
+
+    def classify(self, message: str) -> RoomIntent:
+        self.messages.append(message)
+        return self.intent

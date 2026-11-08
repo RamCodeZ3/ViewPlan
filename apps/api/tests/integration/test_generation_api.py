@@ -254,3 +254,80 @@ async def test_events_for_unknown_generation(client: AsyncClient) -> None:
 
     assert response.status_code == 404
     assert response.json()["code"] == "generation_not_found"
+
+
+async def test_assistant_other_is_free_without_spec_or_ai(
+    client: AsyncClient, services: Services, ai_disabled: None
+) -> None:
+    room_id = await _room(client)
+    response = await client.post(
+        f"/rooms/{room_id}/assistant/messages",
+        data={"message": "hola"},
+        files=[("images", JPEG)],
+    )
+    assert response.status_code == 200, response.text
+    assert response.json() == {"intent": "other", "generationId": None, "status": None}
+    assert services.queue.interpretations == []
+    assert services.storage.objects == {}
+
+
+async def test_assistant_revision_end_to_end(
+    client: AsyncClient, services: Services, ai_enabled: None
+) -> None:
+    room_id = await _room(client)
+    await client.patch(f"/rooms/{room_id}/spec", json=sample_spec().model_dump())
+    response = await client.post(
+        f"/rooms/{room_id}/assistant/messages",
+        data={"message": "add another room"},
+        files=[("images", JPEG)],
+    )
+    assert response.status_code == 200, response.text
+    reply = response.json()
+    assert reply["intent"] == "extend"
+    assert reply["status"] == "queued"
+    generation_id = UUID(reply["generationId"])
+    assert services.queue.interpretations == [generation_id]
+    generation = (await client.get(f"/generations/{generation_id}")).json()
+    assert generation["kind"] == "revision"
+    assert generation["intent"] == "extend"
+    assert generation["reference"] is None
+
+    busy = await client.post(
+        f"/rooms/{room_id}/assistant/messages",
+        data={"message": "fix the wall"},
+    )
+    assert busy.status_code == 409
+    assert busy.json()["code"] == "generation_in_progress"
+    await _run_pipeline(generation_id, services)
+    assert (await client.get(f"/generations/{generation_id}")).json()["status"] == "completed"
+
+
+async def test_assistant_errors_follow_validation_order(
+    client: AsyncClient, ai_disabled: None
+) -> None:
+    missing = await client.post(
+        f"/rooms/{uuid4()}/assistant/messages",
+        data={"message": "hola"},
+    )
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "room_not_found"
+    room_id = await _room(client)
+    no_spec = await client.post(
+        f"/rooms/{room_id}/assistant/messages",
+        data={"message": "fix the wall"},
+    )
+    assert no_spec.status_code == 409
+    assert no_spec.json()["code"] == "room_has_no_spec"
+    await client.patch(f"/rooms/{room_id}/spec", json=sample_spec().model_dump())
+    no_ai = await client.post(
+        f"/rooms/{room_id}/assistant/messages",
+        data={"message": "fix the wall"},
+    )
+    assert no_ai.json()["code"] == "ai_provider_unavailable"
+
+
+@pytest.mark.parametrize("message", [None, "", "x" * 2001])
+async def test_assistant_message_length_contract(client: AsyncClient, message: str | None) -> None:
+    data = {} if message is None else {"message": message}
+    response = await client.post(f"/rooms/{uuid4()}/assistant/messages", data=data)
+    assert response.status_code == 422

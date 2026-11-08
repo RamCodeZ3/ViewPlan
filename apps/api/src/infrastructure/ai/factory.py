@@ -1,5 +1,5 @@
 from core.config import Settings
-from modules.generation.domain.entities import ImageInput, ReferenceMeasure
+from modules.generation.domain.entities import ImageInput, ReferenceMeasure, RoomIntent
 from modules.generation.domain.errors import InterpretationFailed
 from modules.generation.domain.ports import AiProvider
 from modules.rooms.domain.room_spec import RoomSpec
@@ -8,6 +8,11 @@ from .gemini import GeminiRoomInterpreter
 
 
 class UnconfiguredAiProvider:
+    async def revise_room(
+        self, spec: RoomSpec, images: list[ImageInput], instruction: str, intent: RoomIntent
+    ) -> RoomSpec:
+        raise InterpretationFailed("The AI provider is not configured on this server.")
+
     async def interpret_room(
         self, images: list[ImageInput], prompt: str, reference: ReferenceMeasure
     ) -> RoomSpec:

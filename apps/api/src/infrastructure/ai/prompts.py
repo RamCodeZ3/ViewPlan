@@ -1,6 +1,6 @@
 import json
 
-from modules.generation.domain.entities import ReferenceMeasure
+from modules.generation.domain.entities import ReferenceMeasure, RoomIntent
 from modules.rooms.domain.room_spec import RoomSpec
 
 SYSTEM_INSTRUCTION = """\
@@ -50,4 +50,22 @@ def repair_request(problems: str) -> str:
     return (
         "That JSON is not a valid RoomSpec. Fix these problems and answer with the full "
         f"corrected JSON only:\n{problems}"
+    )
+
+
+def revision_request(spec: RoomSpec, instruction: str, intent: RoomIntent) -> str:
+    operation = (
+        "Enlarge the perimeter to include the added area as ONE closed wall loop, with walls "
+        "in order, each starting where the previous ends. Put a door opening where the spaces "
+        "meet if appropriate and supported by the perimeter schema. Set dimensions to the "
+        "bounding box of the resulting room."
+        if intent is RoomIntent.EXTEND
+        else "Apply only the requested change; preserve everything else."
+    )
+    return (
+        f"Revise the current RoomSpec with intent {intent.value}. {operation}\n"
+        "Keep meters and the same origin. Keep ids of unchanged walls, openings and objects. "
+        "The existing spec gives the scale; any new photos are extra evidence. "
+        "Return the full valid RoomSpec JSON only.\n"
+        f"Current RoomSpec:\n{spec.model_dump_json()}\nInstruction: {instruction}"
     )

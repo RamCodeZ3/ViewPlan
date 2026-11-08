@@ -4,9 +4,11 @@ from fastapi import Depends
 
 from core.config import get_settings
 from core.database import get_session_factory
+from infrastructure.ai.intent import KeywordIntentClassifier
 from infrastructure.dependencies import EventBusDep, JobQueueDep, ObjectStorageDep
 from shared.dependencies import SessionDep, UnitOfWorkDep
 
+from ..application.assistant import SendAssistantMessage
 from ..application.tracking import GenerationTracker
 from ..application.use_cases import (
     ApproveGeneration,
@@ -64,4 +66,18 @@ def get_fresh_get_generation() -> GetGeneration:
 def get_watch_generation(events: EventBusDep) -> WatchGeneration:
     return WatchGeneration(
         generations=FreshSessionGenerationReader(get_session_factory()), events=events
+    )
+
+
+def get_send_assistant_message(
+    session: SessionDep, storage: ObjectStorageDep, queue: JobQueueDep, tracker: TrackerDep
+) -> SendAssistantMessage:
+    return SendAssistantMessage(
+        rooms=FacadeRoomGateway(session),
+        classifier=KeywordIntentClassifier(),
+        generations=SqlAlchemyGenerationRepository(session),
+        storage=storage,
+        queue=queue,
+        tracker=tracker,
+        interpretation_enabled=get_settings().gemini_api_key is not None,
     )

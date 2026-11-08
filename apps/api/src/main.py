@@ -14,6 +14,7 @@ from infrastructure.queue.redis_events import RedisEventBus
 from infrastructure.storage.s3 import S3ObjectStorage
 from modules.analysis.api.router import router as analysis_router
 from modules.catalog.api.router import router as catalog_router
+from modules.generation.api.assistant import assistant_router
 from modules.generation.api.router import room_generations_router
 from modules.generation.api.router import router as generations_router
 from modules.installations.api.router import router as installations_router
@@ -48,6 +49,7 @@ def build_api_router() -> APIRouter:
         project_rooms_router,
         rooms_router,
         room_generations_router,
+        assistant_router,
         generations_router,
         catalog_router,
         installations_router,

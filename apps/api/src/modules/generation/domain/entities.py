@@ -6,6 +6,17 @@ from uuid import UUID, uuid4
 from .errors import InvalidGenerationTransition
 
 
+class GenerationKind(StrEnum):
+    INITIAL = "initial"
+    REVISION = "revision"
+
+
+class RoomIntent(StrEnum):
+    EXTEND = "extend"
+    UPDATE = "update"
+    OTHER = "other"
+
+
 class GenerationStatus(StrEnum):
     QUEUED = "queued"
     INTERPRETING = "interpreting"
@@ -44,6 +55,8 @@ class Generation:
     image_keys: list[str]
     reference: ReferenceMeasure | None
     review_required: bool
+    kind: GenerationKind = GenerationKind.INITIAL
+    intent: str | None = None
     error: str | None = None
     started_at: datetime | None = None
     finished_at: datetime | None = None
@@ -59,6 +72,8 @@ class Generation:
         reference: ReferenceMeasure | None,
         review_required: bool,
         generation_id: UUID | None = None,
+        kind: GenerationKind = GenerationKind.INITIAL,
+        intent: str | None = None,
     ) -> "Generation":
         return cls(
             id=generation_id or uuid4(),
@@ -68,11 +83,13 @@ class Generation:
             image_keys=image_keys,
             reference=reference,
             review_required=review_required,
+            kind=kind,
+            intent=intent,
         )
 
     @property
     def needs_interpretation(self) -> bool:
-        return bool(self.image_keys)
+        return bool(self.image_keys) or self.kind is GenerationKind.REVISION
 
     def _transition(self, allowed: set[GenerationStatus], target: GenerationStatus) -> None:
         if self.status not in allowed:

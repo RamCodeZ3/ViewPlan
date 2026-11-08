@@ -6,7 +6,7 @@ from uuid import UUID
 
 from modules.rooms.domain.room_spec import RoomSpec
 
-from ..domain.entities import Generation, GenerationStatus, ImageInput
+from ..domain.entities import Generation, GenerationKind, GenerationStatus, ImageInput, RoomIntent
 from ..domain.errors import InterpretationFailed, RoomBuildFailed
 from ..domain.ports import AiProvider, ObjectStorage, RoomBuilder, RoomGateway
 from ..domain.storage_keys import content_type_of, model_key, spec_key
@@ -60,11 +60,20 @@ class InterpretGeneration:
         return generation.status is GenerationStatus.INTERPRETING
 
     async def _interpret(self, generation: Generation) -> RoomSpec:
-        assert generation.reference is not None
         images = [
             ImageInput(data=await self.storage.get(key), content_type=content_type_of(key))
             for key in generation.image_keys
         ]
+        if generation.kind is GenerationKind.REVISION:
+            room = await self.rooms.find(generation.room_id)
+            if room is None or room.spec is None:
+                raise InterpretationFailed("The room has no spec to revise")
+            if generation.intent not in {RoomIntent.EXTEND, RoomIntent.UPDATE}:
+                raise InterpretationFailed("The room revision has no valid intent")
+            return await self.ai.revise_room(
+                room.spec, images, generation.prompt, RoomIntent(generation.intent)
+            )
+        assert generation.reference is not None
         return await self.ai.interpret_room(images, generation.prompt, generation.reference)
 
 

@@ -15,7 +15,7 @@ from modules.installations.domain.errors import (
     StaleInstallation,
     UnknownCatalogItems,
 )
-from modules.installations.domain.scene import Scene
+from modules.installations.domain.scene import Cable, Scene
 from tests.fakes import (
     FakeCatalogReader,
     FakeInstallationRepository,
@@ -165,3 +165,20 @@ async def test_summaries_count_devices_and_cable_length() -> None:
 
 async def test_summaries_of_no_rooms_are_empty() -> None:
     assert await SummarizeInstallations(FakeInstallationRepository()).execute([]) == {}
+
+
+def test_cable_waypoints_roundtrip_and_length_uses_only_path() -> None:
+    cable = Cable.model_validate(
+        {
+            "id": "c1",
+            "from": "camera",
+            "to": "rack",
+            "path": [[0, 0, 0], [3, 0, 0], [3, 4, 0]],
+            "waypoints": [[100, 100, 100]],
+        }
+    )
+    assert cable.length == 7
+    assert cable.waypoints == [(100, 100, 100)]
+    assert Cable.model_validate_json(cable.model_dump_json()) == cable
+    legacy = cable.model_dump(exclude={"waypoints"})
+    assert Cable.model_validate(legacy).waypoints == []

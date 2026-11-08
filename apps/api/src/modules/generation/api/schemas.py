@@ -4,7 +4,7 @@ from uuid import UUID
 from modules.rooms.domain.room_spec import RoomSpec
 from shared.schemas import ApiModel
 
-from ..domain.entities import Generation, GenerationStatus
+from ..domain.entities import Generation, GenerationKind, GenerationStatus, RoomIntent
 
 
 class ReferenceMeasureResponse(ApiModel):
@@ -26,6 +26,8 @@ class GenerationResponse(ApiModel):
     room_id: UUID
     status: GenerationStatus
     prompt: str
+    kind: GenerationKind
+    intent: str | None
     image_count: int
     reference: ReferenceMeasureResponse | None
     review_required: bool
@@ -43,6 +45,8 @@ class GenerationResponse(ApiModel):
             room_id=generation.room_id,
             status=generation.status,
             prompt=generation.prompt,
+            kind=generation.kind,
+            intent=generation.intent,
             image_count=len(generation.image_keys),
             reference=(
                 ReferenceMeasureResponse(description=reference.description, meters=reference.meters)
@@ -56,3 +60,9 @@ class GenerationResponse(ApiModel):
             created_at=generation.created_at,
             updated_at=generation.updated_at,
         )
+
+
+class AssistantReply(ApiModel):
+    intent: RoomIntent
+    generation_id: UUID | None
+    status: GenerationStatus | None

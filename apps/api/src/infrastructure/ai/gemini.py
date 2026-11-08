@@ -7,11 +7,11 @@ from google import genai
 from google.genai import errors, types
 from pydantic import ValidationError
 
-from modules.generation.domain.entities import ImageInput, ReferenceMeasure
+from modules.generation.domain.entities import ImageInput, ReferenceMeasure, RoomIntent
 from modules.generation.domain.errors import InterpretationFailed
 from modules.rooms.domain.room_spec import RoomSpec
 
-from .prompts import repair_request, system_instruction, user_request
+from .prompts import repair_request, revision_request, system_instruction, user_request
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +79,18 @@ class GeminiRoomInterpreter:
         parts.append(types.Part.from_text(text=user_request(prompt, reference, len(images))))
         request = types.Content(role="user", parts=parts)
 
+        return await self._generate(request)
+
+    async def revise_room(
+        self, spec: RoomSpec, images: list[ImageInput], instruction: str, intent: RoomIntent
+    ) -> RoomSpec:
+        parts = [
+            types.Part.from_bytes(data=image.data, mime_type=image.content_type) for image in images
+        ]
+        parts.append(types.Part.from_text(text=revision_request(spec, instruction, intent)))
+        return await self._generate(types.Content(role="user", parts=parts))
+
+    async def _generate(self, request: types.Content) -> RoomSpec:
         failures: list[_ModelFailure] = []
         for model in self._models:
             try:

@@ -7,8 +7,9 @@ import pytest
 from google.genai import errors
 
 from core.config import FREE_GEMINI_MODELS, Settings
+from infrastructure.ai.factory import UnconfiguredAiProvider
 from infrastructure.ai.gemini import GeminiRoomInterpreter
-from modules.generation.domain.entities import ImageInput, ReferenceMeasure
+from modules.generation.domain.entities import ImageInput, ReferenceMeasure, RoomIntent
 from modules.generation.domain.errors import InterpretationFailed
 from tests.specs import load_fixture, sample_spec
 
@@ -178,3 +179,34 @@ def test_chain_can_be_overridden_with_a_comma_list(monkeypatch: pytest.MonkeyPat
     settings = Settings(_env_file=None)
 
     assert settings.gemini_models == ["gemini-3.6-flash", "gemini-2.5-flash-lite"]
+
+
+@pytest.mark.parametrize("intent", [RoomIntent.EXTEND, RoomIntent.UPDATE])
+@pytest.mark.parametrize("images", [[], [IMAGE]])
+async def test_revision_shares_fallback_and_repair(
+    intent: RoomIntent, images: list[ImageInput]
+) -> None:
+    interpreter, fake = _interpreter({"best": [quota()], "middle": [INVALID, VALID]})
+    assert (
+        await interpreter.revise_room(sample_spec(), images, "change the room", intent)
+        == sample_spec()
+    )
+    assert fake.models_called() == ["best", "middle", "middle"]
+    request = fake.requests[1]
+    prompt = request["contents"][0].parts[-1].text
+    assert sample_spec().model_dump_json() in prompt
+    assert "change the room" in prompt
+    assert "same origin" in prompt
+    assert "Keep ids" in prompt
+    if intent is RoomIntent.EXTEND:
+        assert "ONE closed wall loop" in prompt
+        assert "bounding box" in prompt
+    else:
+        assert "only the requested change" in prompt
+    assert len(request["contents"][0].parts) == len(images) + 1
+    assert request["config"].response_json_schema is not None
+
+
+async def test_unconfigured_provider_rejects_revision() -> None:
+    with pytest.raises(InterpretationFailed, match="not configured"):
+        await UnconfiguredAiProvider().revise_room(sample_spec(), [], "fix wall", RoomIntent.UPDATE)

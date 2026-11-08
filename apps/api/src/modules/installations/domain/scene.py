@@ -34,6 +34,7 @@ class Cable(SceneModel):
     from_: Id = Field(alias="from")
     to: Id
     path: Annotated[list[Vector3], Field(min_length=2)]
+    waypoints: list[Vector3] = Field(default_factory=list)
 
     @property
     def length(self) -> float:

@@ -176,6 +176,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/rooms/{room_id}/assistant/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Send Assistant Message */
+    post: operations["send_assistant_message_api_v1_rooms__room_id__assistant_messages_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/rooms/{room_id}/generations": {
     parameters: {
       query?: never;
@@ -253,6 +270,23 @@ export interface components {
     ApproveGenerationRequest: {
       spec?: components["schemas"]["RoomSpec"] | null;
     };
+    /** AssistantReply */
+    AssistantReply: {
+      /** Generationid */
+      generationId: string | null;
+      intent: components["schemas"]["RoomIntent"];
+      status: components["schemas"]["GenerationStatus"] | null;
+    };
+    /** Body_send_assistant_message_api_v1_rooms__room_id__assistant_messages_post */
+    Body_send_assistant_message_api_v1_rooms__room_id__assistant_messages_post: {
+      /**
+       * Images
+       * @description Photos of the room
+       */
+      images?: string[] | null;
+      /** Message */
+      message: string;
+    };
     /** Body_start_generation_api_v1_rooms__room_id__generations_post */
     Body_start_generation_api_v1_rooms__room_id__generations_post: {
       /**
@@ -297,6 +331,8 @@ export interface components {
       path: [number, number, number][];
       /** To */
       to: string;
+      /** Waypoints */
+      waypoints?: [number, number, number][];
     };
     /** CatalogItemResponse */
     CatalogItemResponse: {
@@ -380,6 +416,11 @@ export interface components {
       generationId: string;
       status: components["schemas"]["GenerationStatus"];
     };
+    /**
+     * GenerationKind
+     * @enum {string}
+     */
+    GenerationKind: "initial" | "revision";
     /** GenerationResponse */
     GenerationResponse: {
       /**
@@ -398,6 +439,9 @@ export interface components {
       id: string;
       /** Imagecount */
       imageCount: number;
+      /** Intent */
+      intent: string | null;
+      kind: components["schemas"]["GenerationKind"];
       /** Prompt */
       prompt: string;
       reference: components["schemas"]["ReferenceMeasureResponse"] | null;
@@ -521,6 +565,11 @@ export interface components {
       /** Meters */
       meters: number;
     };
+    /**
+     * RoomIntent
+     * @enum {string}
+     */
+    RoomIntent: "extend" | "update" | "other";
     /** RoomObject */
     RoomObject: {
       /** Id */
@@ -1010,6 +1059,41 @@ export interface operations {
         };
         content: {
           "application/json": unknown;
+        };
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  send_assistant_message_api_v1_rooms__room_id__assistant_messages_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        room_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_send_assistant_message_api_v1_rooms__room_id__assistant_messages_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssistantReply"];
         };
       };
       /** @description Default Response */

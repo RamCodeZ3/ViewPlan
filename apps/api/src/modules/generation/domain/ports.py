@@ -5,10 +5,18 @@ from uuid import UUID
 
 from modules.rooms.domain.room_spec import RoomSpec
 
-from .entities import Generation, ImageInput, ReferenceMeasure
+from .entities import Generation, ImageInput, ReferenceMeasure, RoomIntent
+
+
+class IntentClassifier(Protocol):
+    def classify(self, message: str) -> RoomIntent: ...
 
 
 class AiProvider(Protocol):
+    async def revise_room(
+        self, spec: RoomSpec, images: list[ImageInput], instruction: str, intent: RoomIntent
+    ) -> RoomSpec: ...
+
     async def interpret_room(
         self,
         images: list[ImageInput],

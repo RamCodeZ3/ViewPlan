@@ -53,3 +53,11 @@ class InterpretationFailed(DomainError):
 
 class RoomBuildFailed(DomainError):
     code = "room_build_failed"
+
+
+class RoomHasNoSpec(ConflictError):
+    code = "room_has_no_spec"
+
+
+class GenerationInProgress(ConflictError):
+    code = "generation_in_progress"

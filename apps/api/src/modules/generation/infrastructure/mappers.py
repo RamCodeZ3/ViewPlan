@@ -1,6 +1,6 @@
 from typing import Any
 
-from ..domain.entities import Generation, GenerationStatus, ReferenceMeasure
+from ..domain.entities import Generation, GenerationKind, GenerationStatus, ReferenceMeasure
 from .models import GenerationModel
 
 
@@ -16,6 +16,8 @@ def to_entity(model: GenerationModel) -> Generation:
         room_id=model.room_id,
         status=GenerationStatus(model.status),
         prompt=model.prompt,
+        kind=GenerationKind(model.kind),
+        intent=model.intent,
         image_keys=list(model.image_keys),
         reference=_reference_from(model.reference),
         review_required=model.review_required,
@@ -30,6 +32,8 @@ def to_entity(model: GenerationModel) -> Generation:
 def apply_to_model(generation: Generation, model: GenerationModel) -> GenerationModel:
     model.room_id = generation.room_id
     model.status = generation.status.value
+    model.kind = generation.kind.value
+    model.intent = generation.intent
     model.prompt = generation.prompt
     model.image_keys = list(generation.image_keys)
     model.reference = (

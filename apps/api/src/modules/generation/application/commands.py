@@ -14,3 +14,10 @@ class StartGenerationCommand:
     reference: ReferenceMeasure | None
     review_required: bool
     spec: RoomSpec | None
+
+
+@dataclass(frozen=True, slots=True)
+class SendAssistantMessageCommand:
+    room_id: UUID
+    message: str
+    images: list[ImageInput]

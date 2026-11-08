@@ -17,6 +17,73 @@
         "title": "ApproveGenerationRequest",
         "type": "object"
       },
+      "AssistantReply": {
+        "properties": {
+          "generationId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generationid"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/RoomIntent"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "intent",
+          "generationId",
+          "status"
+        ],
+        "title": "AssistantReply",
+        "type": "object"
+      },
+      "Body_send_assistant_message_api_v1_rooms__room_id__assistant_messages_post": {
+        "properties": {
+          "images": {
+            "anyOf": [
+              {
+                "items": {
+                  "contentMediaType": "application/octet-stream",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Photos of the room",
+            "title": "Images"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "Body_send_assistant_message_api_v1_rooms__room_id__assistant_messages_post",
+        "type": "object"
+      },
       "Body_start_generation_api_v1_rooms__room_id__generations_post": {
         "properties": {
           "images": {
@@ -132,6 +199,26 @@
             "minLength": 1,
             "title": "To",
             "type": "string"
+          },
+          "waypoints": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Waypoints",
+            "type": "array"
           }
         },
         "required": [
@@ -385,6 +472,14 @@
         "title": "GenerationAccepted",
         "type": "object"
       },
+      "GenerationKind": {
+        "enum": [
+          "initial",
+          "revision"
+        ],
+        "title": "GenerationKind",
+        "type": "string"
+      },
       "GenerationResponse": {
         "properties": {
           "createdAt": {
@@ -423,6 +518,20 @@
           "imageCount": {
             "title": "Imagecount",
             "type": "integer"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GenerationKind"
           },
           "prompt": {
             "title": "Prompt",
@@ -473,6 +582,8 @@
           "roomId",
           "status",
           "prompt",
+          "kind",
+          "intent",
           "imageCount",
           "reference",
           "reviewRequired",
@@ -743,6 +854,15 @@
         ],
         "title": "ReferenceMeasureResponse",
         "type": "object"
+      },
+      "RoomIntent": {
+        "enum": [
+          "extend",
+          "update",
+          "other"
+        ],
+        "title": "RoomIntent",
+        "type": "string"
       },
       "RoomObject": {
         "additionalProperties": false,
@@ -1659,6 +1779,59 @@
         "summary": "Request Analysis",
         "tags": [
           "analysis"
+        ]
+      }
+    },
+    "/api/v1/rooms/{room_id}/assistant/messages": {
+      "post": {
+        "operationId": "send_assistant_message_api_v1_rooms__room_id__assistant_messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Room Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_send_assistant_message_api_v1_rooms__room_id__assistant_messages_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantReply"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Send Assistant Message",
+        "tags": [
+          "generation"
         ]
       }
     },

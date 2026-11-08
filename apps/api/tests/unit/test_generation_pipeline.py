@@ -1,12 +1,20 @@
 from uuid import uuid4
 
+import pytest
+
 from modules.generation.application.pipeline import (
     BuildGeneration,
     FailGeneration,
     InterpretGeneration,
 )
 from modules.generation.application.tracking import GenerationTracker
-from modules.generation.domain.entities import Generation, GenerationStatus, ReferenceMeasure
+from modules.generation.domain.entities import (
+    Generation,
+    GenerationKind,
+    GenerationStatus,
+    ReferenceMeasure,
+    RoomIntent,
+)
 from modules.generation.domain.errors import InterpretationFailed
 from tests.fakes import (
     FakeAiProvider,
@@ -174,3 +182,63 @@ async def test_fail_ignores_terminal_generations() -> None:
     await FailGeneration(h.rooms, h.tracker).execute(generation.id, "late failure")
 
     assert h.status(generation) is GenerationStatus.COMPLETED
+
+
+@pytest.mark.parametrize("with_images", [False, True])
+@pytest.mark.parametrize("intent", [RoomIntent.EXTEND, RoomIntent.UPDATE])
+async def test_revision_uses_current_spec_without_reference(
+    with_images: bool, intent: RoomIntent
+) -> None:
+    h = Harness()
+    current = sample_spec()
+    h.rooms.specs[h.room_id] = current
+    generation = await h.generation(images=with_images)
+    generation.kind = GenerationKind.REVISION
+    generation.intent = intent.value
+    generation.reference = None
+    await h.generations.save(generation)
+
+    assert await h.interpret().execute(generation.id)
+    assert h.ai.calls == []
+    spec, images, prompt, actual_intent = h.ai.revisions[0]
+    assert spec == current
+    assert len(images) == int(with_images)
+    assert prompt == "notes"
+    assert actual_intent is intent
+
+
+async def test_revision_without_spec_fails_readably() -> None:
+    h = Harness()
+    generation = await h.generation(images=False)
+    generation.kind = GenerationKind.REVISION
+    generation.intent = "update"
+    await h.generations.save(generation)
+
+    assert not await h.interpret().execute(generation.id)
+    assert h.status(generation) is GenerationStatus.FAILED
+    assert h.generations.items[generation.id].error == "The room has no spec to revise"
+    assert h.ai.revisions == []
+
+
+async def test_revision_provider_failure_marks_generation_failed() -> None:
+    h = Harness(ai_result=InterpretationFailed("Cannot revise these walls"))
+    h.rooms.specs[h.room_id] = sample_spec()
+    generation = await h.generation(images=False)
+    generation.kind = GenerationKind.REVISION
+    generation.intent = "extend"
+    await h.generations.save(generation)
+
+    assert not await h.interpret().execute(generation.id)
+    assert h.generations.items[generation.id].error == "Cannot revise these walls"
+    assert h.status(generation) is GenerationStatus.FAILED
+
+
+async def test_revision_with_invalid_intent_fails_readably() -> None:
+    h = Harness()
+    h.rooms.specs[h.room_id] = sample_spec()
+    generation = await h.generation(images=False)
+    generation.kind = GenerationKind.REVISION
+    generation.intent = None
+    await h.generations.save(generation)
+    assert not await h.interpret().execute(generation.id)
+    assert h.generations.items[generation.id].error == "The room revision has no valid intent"

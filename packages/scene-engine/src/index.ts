@@ -19,6 +19,7 @@ export {
   toSurfaceCoordinates,
 } from "./mounting/constrain-to-surface";
 export {
+  boundsHitBox,
   boundsOverlap,
   deviceBounds,
   findCollision,
@@ -26,12 +27,15 @@ export {
   hostSurface,
   type Bounds,
   type DeviceVolume,
+  type Obstacle,
 } from "./mounting/collision";
+export { objectSurfaces } from "./mounting/object-surfaces";
 export { moveAcrossSurfaces } from "./mounting/move-across-surfaces";
 export { isSeenFromBehind, raycastSurfaces, type SurfaceHit } from "./mounting/raycast-surfaces";
 export { surfacesFromSpec } from "./mounting/surfaces";
 export { add, dot, length, normalize, scale, sub } from "./vector";
 export {
+  boxFromObject,
   floorPolygon,
   insidePolygon,
   occludersFromSpec,

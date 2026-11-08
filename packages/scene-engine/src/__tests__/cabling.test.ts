@@ -66,3 +66,13 @@ describe("routeCable", () => {
     expect(route.path).toContainEqual(waypoint);
   });
 });
+
+describe("routeCable on the floor", () => {
+  it("runs along the floor to a rack standing in the room, never through the air", () => {
+    const rack: Vec3 = [3.5, 0.2, 3];
+    const route = routeCable([3.5, 2.4, 0.12], rack, surfaces, { gridStep: 0.1 })!;
+    const inner = route.path.slice(1, -1);
+    expect(inner.every((point) => onWall(point) || point[1] < 0.03)).toBe(true);
+    expect(inner.some((point) => point[1] < 0.03)).toBe(true);
+  });
+});

@@ -4,6 +4,8 @@ import { add, scale } from "../vector";
 export interface SurfaceGraph {
   /** Node positions, flattened [x, y, z, x, y, z, ...]. */
   positions: Float64Array;
+  /** Cost multiplier of walking through each node; floor runs are discouraged. */
+  weights: Float64Array;
   /** Adjacency lists: neighbor node indexes. */
   neighbors: number[][];
   step: number;
@@ -14,6 +16,8 @@ export interface GraphOptions {
   /** Distance between the cable and the surface it runs on. */
   clearance?: number;
   kinds?: readonly SurfaceKind[];
+  /** Cost multiplier for floor nodes, so cables prefer walls and ceiling. */
+  floorWeight?: number;
 }
 
 const MAX_NODES = 30_000;
@@ -38,11 +42,13 @@ export function buildSurfaceGraph(
   surfaces: readonly MountSurface[],
   options: GraphOptions = {},
 ): SurfaceGraph {
-  const kinds = options.kinds ?? ["wall", "ceiling"];
+  const kinds = options.kinds ?? ["wall", "ceiling", "floor"];
+  const floorWeight = options.floorWeight ?? 3;
   const usable = surfaces.filter((surface) => kinds.includes(surface.kind));
   const step = chooseStep(usable, options.gridStep ?? 0.1);
   const clearance = options.clearance ?? 0.01;
   const points: Vec3[] = [];
+  const weights: number[] = [];
   const neighbors: number[][] = [];
   const border: number[] = [];
 
@@ -60,6 +66,7 @@ export function buildSurfaceGraph(
         const onFace = add(add(surface.origin, scale(surface.u, u)), scale(surface.v, v));
         const id = points.length;
         points.push(add(onFace, scale(surface.normal, clearance)));
+        weights.push(surface.kind === "floor" ? floorWeight : 1);
         neighbors.push([]);
         ids[i * (rows + 1) + j] = id;
         if (i === 0 || j === 0 || i === columns || j === rows) border.push(id);
@@ -75,7 +82,12 @@ export function buildSurfaceGraph(
   }
 
   linkBorders(points, neighbors, border, step);
-  return { positions: new Float64Array(points.flat()), neighbors, step };
+  return {
+    positions: new Float64Array(points.flat()),
+    weights: new Float64Array(weights),
+    neighbors,
+    step,
+  };
 }
 
 function linkBorders(points: Vec3[], neighbors: number[][], border: number[], step: number) {

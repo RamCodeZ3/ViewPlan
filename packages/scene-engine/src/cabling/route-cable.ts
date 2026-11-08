@@ -113,9 +113,10 @@ function searchGraph(
       const nextState = next * DIRECTIONS + direction;
       if (closed[nextState]) continue;
       const turn = incoming !== 0 && incoming !== direction ? turnPenalty : 0;
+      const weight = Math.max(graph.weights[node]!, graph.weights[next]!);
       const candidate =
         cost[state]! +
-        Math.hypot(there[0] - here[0], there[1] - here[1], there[2] - here[2]) +
+        Math.hypot(there[0] - here[0], there[1] - here[1], there[2] - here[2]) * weight +
         turn;
       if (candidate >= cost[nextState]!) continue;
       cost[nextState] = candidate;

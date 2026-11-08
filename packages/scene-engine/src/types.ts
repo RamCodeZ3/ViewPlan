@@ -17,9 +17,17 @@ export interface RoomSpecLike {
     height: number;
     sill?: number;
   }>;
+  objects?: ReadonlyArray<{
+    id: string;
+    type: string;
+    position: Vec2;
+    size: Vec3;
+    rotation?: number;
+  }>;
 }
 
-export type SurfaceKind = "wall" | "floor" | "ceiling";
+/** `device` is the outer face of a mounted enclosure, where cameras can be installed. */
+export type SurfaceKind = "wall" | "floor" | "ceiling" | "device";
 
 export interface SurfaceRect {
   u0: number;
@@ -41,6 +49,8 @@ export interface MountSurface {
   width: number;
   height: number;
   holes: SurfaceRect[];
+  /** Device that provides the face, for `device` surfaces. */
+  hostId?: string;
 }
 
 export interface MountProfile {
@@ -62,3 +72,6 @@ export interface CameraOptics {
   verticalFov: number;
   range: number;
 }
+
+/** Unit quaternion [x, y, z, w]. */
+export type Quat = readonly [number, number, number, number];

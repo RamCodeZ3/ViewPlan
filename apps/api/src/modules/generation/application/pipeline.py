@@ -81,4 +81,9 @@ class InterpretGeneration:
                 room.spec, images, generation.prompt, RoomIntent(generation.intent)
             )
         assert generation.reference is not None
-        return await self.ai.interpret_room(images, generation.prompt, generation.reference)
+        prompt = generation.prompt
+        if generation.quality and generation.quality.get("detectedHeight"):
+            prompt += (
+                f"\nDetected ceiling height hint: {generation.quality['detectedHeight']} meters."
+            )
+        return await self.ai.interpret_room(images, prompt, generation.reference)

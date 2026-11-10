@@ -47,6 +47,16 @@ class Settings(BaseSettings):
     gemini_timeout_seconds: float = Field(default=120, gt=0)
     gemini_enforce_schema: bool = True
 
+    recon_timeout_seconds: float = Field(default=240, gt=0)
+    recon_cpu_resolution: int = Field(default=224, ge=112)
+    recon_max_points: int = Field(default=60000, ge=1000)
+    recon_plane_tolerance: float = Field(default=0.06, gt=0)
+    recon_ransac_iterations: int = Field(default=120, ge=10)
+    recon_plane_min_points: int = Field(default=150, ge=3)
+    recon_gap_step: float = Field(default=0.15, gt=0)
+    recon_scale_accept: float = Field(default=0.10, gt=0, lt=0.25)
+    recon_scale_reject: float = Field(default=0.25, ge=0.25, lt=1)
+
     max_video_bytes: int = Field(default=150 * 1024 * 1024, ge=1)
     video_max_seconds: float = Field(default=30, gt=0)
     video_sample_fps: float = Field(default=2, gt=0)

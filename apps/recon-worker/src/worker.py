@@ -14,6 +14,7 @@ from infrastructure.ai.factory import build_ai_provider
 from infrastructure.queue.arq_queue import redis_settings
 from infrastructure.queue.redis_events import RedisEventBus
 from infrastructure.queue.worker_registry import WorkerRegistry
+from infrastructure.reconstruction.mapanything import MapAnythingReconstructor
 from infrastructure.storage.s3 import S3ObjectStorage
 
 from config import get_worker_settings
@@ -39,6 +40,16 @@ async def startup(ctx: Context) -> None:
         storage=storage,
         events=events,
         queue=RedisReconstructionQueue(ctx["redis"]),
+        reconstructor=(
+            MapAnythingReconstructor(
+                ctx["profile"],
+                settings.recon_timeout_seconds,
+                settings.recon_cpu_resolution,
+            )
+            if ctx["profile"] != "none"
+            else None
+        ),
+        settings=settings,
     )
     profile = ctx["profile"]
     logger.info("Reconstruction worker profile=%s queue=%s", profile, ctx["queue_name"])

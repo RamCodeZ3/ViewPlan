@@ -5,6 +5,7 @@ from uuid import UUID
 from modules.rooms.domain.room_spec import RoomSpec
 
 from .entities import Generation, ImageInput, ReferenceMeasure, RoomIntent
+from .reconstruction import Reconstruction
 
 
 class IntentClassifier(Protocol):
@@ -72,3 +73,7 @@ class ReconstructionQueue(Protocol):
     async def active_profiles(self) -> list[str]: ...
 
     async def enqueue_reconstruction(self, generation_id: UUID, profile: str) -> None: ...
+
+
+class SceneReconstructor(Protocol):
+    async def reconstruct(self, frames: list[ImageInput]) -> Reconstruction: ...

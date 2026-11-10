@@ -8,6 +8,7 @@ COPY apps/api apps/api
 COPY apps/recon-worker apps/recon-worker
 COPY packages/room-spec packages/room-spec
 RUN uv sync --frozen --no-dev --package sim-recon-worker --extra cuda
+RUN uv pip install --python /app/.venv/bin/python "git+https://github.com/facebookresearch/map-anything.git"
 ENV PATH="/app/.venv/bin:$PATH"
 WORKDIR /app/apps/recon-worker/src
 CMD ["python", "worker.py"]

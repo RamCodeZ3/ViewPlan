@@ -1,0 +1,82 @@
+import asyncio
+from dataclasses import dataclass
+
+import numpy as np
+from modules.generation.application.tracking import GenerationTracker
+from modules.generation.domain.entities import Generation, GenerationStatus, ImageInput
+from modules.generation.domain.ports import ObjectStorage, RoomGateway, SceneReconstructor
+from modules.generation.domain.storage_keys import content_type_of
+
+from assemble import assemble, check_reference
+from config import WorkerSettings
+from layout import detect_layout
+from point_cloud import cloud_glb, fuse_frames
+
+
+@dataclass(frozen=True, slots=True)
+class ReconstructGeneration:
+    reconstructor: SceneReconstructor | None
+    storage: ObjectStorage
+    rooms: RoomGateway
+    tracker: GenerationTracker
+    settings: WorkerSettings
+
+    async def execute(self, generation: Generation) -> bool:
+        images = [
+            ImageInput(await self.storage.get(key), content_type_of(key))
+            for key in generation.frame_keys + generation.image_keys
+        ]
+        try:
+            if self.reconstructor is None:
+                raise RuntimeError("No reconstructor configured")
+            reconstruction = await self.reconstructor.reconstruct(images)
+        except Exception:
+            return await self._fallback(generation, "reconstruction_failed")
+        points = await asyncio.to_thread(
+            fuse_frames, reconstruction, self.settings.recon_max_points
+        )
+        # MapAnything world axes follow its first OpenCV camera: Y points down.
+        points = points @ np.diag([1.0, -1.0, -1.0])
+        layout = await asyncio.to_thread(
+            detect_layout,
+            points,
+            self.settings.recon_plane_tolerance,
+            self.settings.recon_ransac_iterations,
+            self.settings.recon_plane_min_points,
+            self.settings.recon_gap_step,
+        )
+        if not layout.complete:
+            generation.quality = {
+                "detectedHeight": layout.height,
+                "wallsDetected": len(layout.walls),
+                "framesUsed": len(images),
+            }
+            return await self._fallback(generation, "layout_incomplete")
+        assert generation.reference is not None
+        scale = check_reference(
+            layout,
+            generation.reference,
+            self.settings.recon_scale_accept,
+            self.settings.recon_scale_reject,
+        )
+        if scale.fallback:
+            generation.quality = {"scaleError": scale.error, "framesUsed": len(images)}
+            return await self._fallback(generation, scale.fallback)
+        spec, quality = assemble(layout, scale, len(images))
+        cloud = await asyncio.to_thread(cloud_glb, layout.points * scale.factor)
+        await self.storage.put(f"generations/{generation.id}/cloud.glb", cloud, "model/gltf-binary")
+        quality["cloudStored"] = True
+        generation.quality = quality
+        generation.method = "metric"
+        generation.fallback_reason = None
+        await self.rooms.replace_spec(generation.room_id, spec)
+        generation.status = GenerationStatus.AWAITING_REVIEW
+        await self.tracker.record(generation)
+        return False
+
+    async def _fallback(self, generation: Generation, reason: str) -> bool:
+        generation.method = "ai_estimate"
+        generation.fallback_reason = reason
+        generation.quality = {**(generation.quality or {}), "fallback": reason}
+        await self.tracker.record(generation)
+        return True

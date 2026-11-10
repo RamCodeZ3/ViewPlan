@@ -1179,3 +1179,19 @@ Heavy torch CPU/CUDA extras are installed only in `infra/Dockerfile.recon` and
 `infra/Dockerfile.recon-cuda`. The lightweight `infra/Dockerfile.frames` serves the `app`
 compose profile. Optional `recon-cpu` and `recon-gpu` compose profiles do not start through
 `pnpm infra:up`. Base workspace installation and tests require no ML extras.
+
+### Metric layout (phase 4)
+
+Capable reconstruction workers use the lazy MapAnything adapter with the Apache checkpoint
+`facebook/map-anything-apache` in a killable subprocess. CPU uses reduced resolution and
+memory-efficient inference; CUDA uses mixed precision. Numpy-only plane RANSAC extracts the
+lowest large floor plane, ceiling and vertical walls. The MVP closes a convex polygon from
+wall half-planes; concave layouts need review. Opening candidates are enclosed gaps in wall
+point density. This cannot distinguish missing observations from genuine openings reliably.
+Reference checking matches the closest measured dimension in the described category (wall
+length by default; height or door/window width when named). Errors below 10% are accepted,
+10–25% rescale all measured geometry, above 25% use Gemini. Thresholds are environment settings.
+Incomplete layout passes detected height to Gemini as a hint. Successful metric generations
+pause at `awaiting_review`, keep the unchanged RoomSpec contract, persist quality and a reduced
+POINTS GLB at `generations/{id}/cloud.glb`, and presign `cloudUrl` on generation reads.
+Synthetic geometry tests require numpy only; no ML models are downloaded in tests.

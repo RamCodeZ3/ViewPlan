@@ -18,6 +18,7 @@ from modules.generation.domain.entities import (
     ReferenceMeasure,
     RoomIntent,
 )
+from modules.generation.domain.reconstruction import Reconstruction
 from modules.generation.infrastructure.repository import SqlAlchemyGenerationRepository
 from modules.projects.domain.entities import Project
 from modules.projects.infrastructure.repository import SqlAlchemyProjectRepository
@@ -326,3 +327,61 @@ async def test_worker_disappearing_during_extraction_falls_back(
     assert result is not None
     assert result.status is GenerationStatus.COMPLETED
     assert result.fallback_reason == "no_capable_worker"
+
+
+class BoxReconstructor:
+    async def reconstruct(self, frames: list[ImageInput]) -> Reconstruction:
+        import numpy as np
+        from modules.generation.domain.reconstruction import ReconstructedFrame, Reconstruction
+
+        result = []
+        for origin, right, down, width, height in [
+            ([0, 0, 0], [1, 0, 0], [0, -1, 0], 5.0, 2.7),
+            ([0, 0, -4], [1, 0, 0], [0, -1, 0], 5.0, 2.7),
+            ([0, 0, 0], [0, 0, -1], [0, -1, 0], 4.0, 2.7),
+            ([5, 0, 0], [0, 0, -1], [0, -1, 0], 4.0, 2.7),
+            ([0, 0, 0], [1, 0, 0], [0, 0, -1], 5.0, 4.0),
+            ([0, -2.7, 0], [1, 0, 0], [0, 0, -1], 5.0, 4.0),
+        ]:
+            rotation = np.column_stack((right, down, np.cross(right, down)))
+            pose = np.eye(4)
+            pose[:3, :3] = rotation
+            pose[:3, 3] = np.array(origin) - rotation[:, 2]
+            result.append(
+                ReconstructedFrame(
+                    np.ones((160, 200)).tolist(),
+                    pose.tolist(),
+                    [[199 / width, 0, 0], [0, 159 / height, 0], [0, 0, 1]],
+                )
+            )
+        return Reconstruction(result)
+
+
+async def test_metric_reconstruction_persists_review_and_cloud(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    generation_id, room_id = await _queued_generation(factory)
+    async with factory() as session:
+        repository = SqlAlchemyGenerationRepository(session)
+        generation = await repository.get(generation_id)
+        assert generation is not None
+        generation.begin_reconstruction()
+        generation.profile = "cpu"
+        generation.reference = ReferenceMeasure("wall", 5)
+        await repository.save(generation)
+        await session.commit()
+    storage = Storage()
+    pipeline = GenerationPipeline(
+        factory, ExplodingAi(), storage, Events(), reconstructor=BoxReconstructor()
+    )
+    await pipeline.reconstruct(generation_id)
+    await pipeline.reconstruct(generation_id)
+    async with factory() as session:
+        result = await SqlAlchemyGenerationRepository(session).get(generation_id)
+        room = await SqlAlchemyRoomRepository(session).get(room_id)
+    assert result is not None and room is not None
+    assert result.status is GenerationStatus.AWAITING_REVIEW
+    assert result.method == "metric" and result.fallback_reason is None
+    assert result.quality and result.quality["cloudStored"] is True
+    assert room.spec and room.spec.dimensions.height == pytest.approx(2.7, abs=0.1)
+    assert storage.objects[f"generations/{generation_id}/cloud.glb"][:4] == b"glTF"

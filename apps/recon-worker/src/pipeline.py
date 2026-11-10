@@ -12,7 +12,12 @@ from modules.generation.application.pipeline import (
 from modules.generation.application.tracking import GenerationTracker
 from modules.generation.application.use_cases import load_generation
 from modules.generation.domain.entities import GenerationKind, GenerationStatus
-from modules.generation.domain.ports import AiProvider, ObjectStorage, ReconstructionQueue
+from modules.generation.domain.ports import (
+    AiProvider,
+    ObjectStorage,
+    ReconstructionQueue,
+    SceneReconstructor,
+)
 from modules.generation.domain.storage_keys import frame_key
 from modules.generation.infrastructure.repository import SqlAlchemyGenerationRepository
 from modules.generation.infrastructure.room_gateway import FacadeRoomGateway
@@ -21,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from config import WorkerSettings
 from frames import FrameExtractionFailed, extract_frames
+from metric import ReconstructGeneration
 from profile import frame_count
 from routing import route_generation
 
@@ -42,6 +48,9 @@ class GenerationPipeline:
     storage: ObjectStorage
     events: EventPublisher
     queue: ReconstructionQueue | None = None
+
+    reconstructor: SceneReconstructor | None = None
+    settings: WorkerSettings | None = None
 
     async def frames(self, generation_id: UUID, settings: WorkerSettings) -> None:
         decision = await route_generation(self.queue)
@@ -102,20 +111,21 @@ class GenerationPipeline:
             await self.interpret(generation_id)
 
     async def reconstruct(self, generation_id: UUID) -> None:
-        async def unconfigured(generation_id: UUID, context: _JobContext) -> bool:
+        async def reconstruct(generation_id: UUID, context: _JobContext) -> bool:
             generation = await load_generation(context.tracker.generations, generation_id)
-            if generation.status not in {
-                GenerationStatus.RECONSTRUCTING,
-                GenerationStatus.INTERPRETING,
-            }:
+            if generation.status is GenerationStatus.INTERPRETING:
+                return True
+            if generation.status is not GenerationStatus.RECONSTRUCTING:
                 return False
-            # No reconstructor is composed until the metric reconstruction phase.
-            generation.method = "ai_estimate"
-            generation.fallback_reason = "reconstruction_failed"
-            await context.tracker.record(generation)
-            return True
+            return await ReconstructGeneration(
+                self.reconstructor,
+                self.storage,
+                context.rooms,
+                context.tracker,
+                self.settings or WorkerSettings(),
+            ).execute(generation)
 
-        if await self._guarded(generation_id, unconfigured, fallback=False):
+        if await self._guarded(generation_id, reconstruct, fallback=False):
             await self.interpret(generation_id)
 
     async def interpret(self, generation_id: UUID) -> None:

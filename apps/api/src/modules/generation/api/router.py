@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Form, status
 from fastapi.responses import StreamingResponse
 
+from infrastructure.dependencies import ObjectStorageDep
 from modules.rooms.domain.room_spec import RoomSpec
 
 from ..application.commands import StartGenerationCommand
@@ -16,7 +17,8 @@ from ..application.use_cases import (
     StartGeneration,
     WatchGeneration,
 )
-from ..domain.entities import ImageInput, ReferenceMeasure
+from ..domain.entities import Generation, ImageInput, ReferenceMeasure
+from ..domain.ports import ObjectStorage
 from .dependencies import (
     get_approve_generation,
     get_fresh_get_generation,
@@ -61,26 +63,29 @@ async def start_generation(
 async def get_latest_room_generation(
     room_id: UUID,
     use_case: Annotated[GetLatestGeneration, Depends(get_latest_generation)],
+    storage: ObjectStorageDep,
 ) -> GenerationResponse:
-    return GenerationResponse.from_entity(await use_case.execute(room_id))
+    return await generation_response(await use_case.execute(room_id), storage)
 
 
 @router.get("/{generation_id}")
 async def get_generation(
     generation_id: UUID,
     use_case: Annotated[GetGeneration, Depends(get_get_generation)],
+    storage: ObjectStorageDep,
 ) -> GenerationResponse:
-    return GenerationResponse.from_entity(await use_case.execute(generation_id))
+    return await generation_response(await use_case.execute(generation_id), storage)
 
 
 @router.post("/{generation_id}/approve")
 async def approve_generation(
     generation_id: UUID,
     use_case: Annotated[ApproveGeneration, Depends(get_approve_generation)],
+    storage: ObjectStorageDep,
     body: ApproveGenerationRequest | None = None,
 ) -> GenerationResponse:
     spec = body.spec if body else None
-    return GenerationResponse.from_entity(await use_case.execute(generation_id, spec))
+    return await generation_response(await use_case.execute(generation_id, spec), storage)
 
 
 @router.get(
@@ -107,3 +112,10 @@ async def stream_generation_events(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+async def generation_response(generation: Generation, storage: ObjectStorage) -> GenerationResponse:
+    response = GenerationResponse.from_entity(generation)
+    if generation.quality and generation.quality.get("cloudStored"):
+        response.cloud_url = await storage.presigned_url(f"generations/{generation.id}/cloud.glb")
+    return response

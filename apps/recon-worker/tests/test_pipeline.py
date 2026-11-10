@@ -238,3 +238,91 @@ async def test_frames_failure_is_readable(
     assert result is not None
     assert result.status is GenerationStatus.FAILED
     assert result.error == "Fewer than 8 sharp frames remain"
+
+
+class Queue:
+    def __init__(self, profiles: list[str]) -> None:
+        self.profiles = profiles
+        self.jobs: list[tuple[UUID, str]] = []
+
+    async def active_profiles(self) -> list[str]:
+        return self.profiles
+
+    async def enqueue_reconstruction(self, generation_id: UUID, profile: str) -> None:
+        self.jobs.append((generation_id, profile))
+
+
+async def test_capable_worker_routes_then_unconfigured_reconstructor_uses_gemini(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    from config import WorkerSettings
+
+    generation_id, _ = await _queued_generation(factory)
+    queue = Queue(["cpu", "cuda"])
+    pipeline = GenerationPipeline(factory, StaticAi(), Storage(), Events(), queue)
+    await pipeline.frames(generation_id, WorkerSettings())
+    assert queue.jobs == [(generation_id, "cuda")]
+    async with factory() as session:
+        queued = await SqlAlchemyGenerationRepository(session).get(generation_id)
+    assert queued is not None
+    assert queued.status is GenerationStatus.RECONSTRUCTING
+    assert queued.method is None
+    await pipeline.reconstruct(generation_id)
+    await pipeline.reconstruct(generation_id)
+    async with factory() as session:
+        result = await SqlAlchemyGenerationRepository(session).get(generation_id)
+    assert result is not None
+    assert result.status is GenerationStatus.COMPLETED
+    assert result.profile == "cuda"
+    assert result.method == "ai_estimate"
+    assert result.fallback_reason == "reconstruction_failed"
+
+
+async def test_no_capable_worker_uses_gemini(factory: async_sessionmaker[AsyncSession]) -> None:
+    from config import WorkerSettings
+
+    generation_id, _ = await _queued_generation(factory)
+    queue = Queue([])
+    pipeline = GenerationPipeline(factory, StaticAi(), Storage(), Events(), queue)
+    await pipeline.frames(generation_id, WorkerSettings())
+    assert queue.jobs == []
+    async with factory() as session:
+        result = await SqlAlchemyGenerationRepository(session).get(generation_id)
+    assert result is not None
+    assert result.status is GenerationStatus.COMPLETED
+    assert result.profile == "none"
+    assert result.method == "ai_estimate"
+    assert result.fallback_reason == "no_capable_worker"
+
+
+async def test_worker_disappearing_during_extraction_falls_back(
+    factory: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from config import WorkerSettings
+
+    generation_id, _ = await _queued_generation(factory)
+    queue = Queue(["cpu"])
+    storage = Storage()
+    async with factory() as session:
+        repository = SqlAlchemyGenerationRepository(session)
+        generation = await repository.get(generation_id)
+        assert generation is not None
+        generation.video_key = "video"
+        storage.objects["video"] = b"video"
+        await repository.save(generation)
+        await session.commit()
+
+    async def extract(data: bytes, settings: WorkerSettings) -> list[bytes]:
+        assert settings.video_frame_count == settings.recon_frames_cpu
+        queue.profiles = []
+        return [b"frame"] * 8
+
+    monkeypatch.setattr("pipeline.extract_frames", extract)
+    pipeline = GenerationPipeline(factory, StaticAi(), storage, Events(), queue)
+    await pipeline.frames(generation_id, WorkerSettings())
+    assert queue.jobs == []
+    async with factory() as session:
+        result = await SqlAlchemyGenerationRepository(session).get(generation_id)
+    assert result is not None
+    assert result.status is GenerationStatus.COMPLETED
+    assert result.fallback_reason == "no_capable_worker"

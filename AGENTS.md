@@ -1154,3 +1154,28 @@ configured through the documented environment settings.
 Generation statuses additionally include `extracting`, `reconstructing` and `labeling`.
 The generation table now includes `video_key`, `frame_keys`, `profile`, `method`,
 `fallback_reason` and `quality` for the reconstruction pipeline.
+
+
+### Reconstruction worker profiles (phase 3)
+
+Run `pnpm --filter @sim/recon-worker start` (the Python launcher), which always consumes
+`frames` and additionally consumes `recon:cpu` or `recon:cuda` for a capable profile.
+`RECON_PROFILE=auto|none|cpu|cuda` overrides automatic selection. Automatic CUDA detection
+uses an optional, lazily imported torch, then nvidia-smi if torch cannot be imported.
+Without CUDA, CPU requires AVX2 and `RECON_MIN_RAM_GB` (16) and `RECON_MIN_CORES` (1).
+RAM detection respects Linux container memory limits. Frame defaults are configurable through
+`RECON_FRAMES_NONE=12`, `RECON_FRAMES_CPU=10` and `RECON_FRAMES_CUDA=24`.
+Capable consumers publish `recon:workers:{id}` with `RECON_HEARTBEAT_TTL_SECONDS` (60),
+refresh at one third of the TTL and remove their key on shutdown. Expired keys cannot route jobs.
+`GET /api/v1/health` returns `{ status, workerProfiles }`, listing active reconstruction profiles.
+Frames route to CUDA before CPU. With no capable worker, Gemini runs with
+`method=ai_estimate`, `profile=none`, `fallbackReason=no_capable_worker`.
+The reconstruction job currently has no reconstructor configured and explicitly uses Gemini
+with `fallbackReason=reconstruction_failed`; metric reconstruction belongs to phase 4.
+Revisions retain their existing Gemini interpretation flow.
+Generation responses expose nullable `method`, `fallbackReason`, `quality`, `profile` and
+`cloudUrl` (always null until phase 4). `imageCount` counts extracted frames plus uploaded photos. Both are passed to Gemini.
+Heavy torch CPU/CUDA extras are installed only in `infra/Dockerfile.recon` and
+`infra/Dockerfile.recon-cuda`. The lightweight `infra/Dockerfile.frames` serves the `app`
+compose profile. Optional `recon-cpu` and `recon-gpu` compose profiles do not start through
+`pnpm infra:up`. Base workspace installation and tests require no ML extras.

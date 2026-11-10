@@ -48,3 +48,20 @@ def test_completed_generation_cannot_complete_again() -> None:
     generation.complete()
     with pytest.raises(InvalidGenerationTransition):
         generation.complete()
+
+
+def test_video_stages_preserve_start_time_and_allow_retries() -> None:
+    generation = _generation()
+    generation.begin_extraction()
+    started = generation.started_at
+    assert started is not None
+    generation.begin_extraction()
+    generation.begin_reconstruction()
+    generation.begin_reconstruction()
+    generation.begin_interpretation()
+    assert generation.started_at == started
+    generation.complete()
+    with pytest.raises(InvalidGenerationTransition):
+        generation.begin_extraction()
+    with pytest.raises(InvalidGenerationTransition):
+        generation.begin_reconstruction()

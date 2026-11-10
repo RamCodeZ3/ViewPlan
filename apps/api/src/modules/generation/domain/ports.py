@@ -66,3 +66,9 @@ class RoomGateway(Protocol):
 
 class JobQueue(Protocol):
     async def enqueue_interpretation(self, generation_id: UUID) -> None: ...
+
+
+class ReconstructionQueue(Protocol):
+    async def active_profiles(self) -> list[str]: ...
+
+    async def enqueue_reconstruction(self, generation_id: UUID, profile: str) -> None: ...

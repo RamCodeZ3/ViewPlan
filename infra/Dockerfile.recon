@@ -6,7 +6,7 @@ COPY pyproject.toml uv.lock ./
 COPY apps/api apps/api
 COPY apps/recon-worker apps/recon-worker
 COPY packages/room-spec packages/room-spec
-RUN uv sync --frozen --no-dev --package sim-recon-worker
+RUN uv sync --frozen --no-dev --package sim-recon-worker --extra cpu
 ENV PATH="/app/.venv/bin:$PATH"
 WORKDIR /app/apps/recon-worker/src
-CMD ["arq", "worker.WorkerSettings"]
+CMD ["python", "worker.py"]

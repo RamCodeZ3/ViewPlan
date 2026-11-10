@@ -78,6 +78,11 @@ async def test_image_generation_end_to_end(
     generation = (await client.get(f"/generations/{generation_id}")).json()
     assert generation["status"] == "completed"
     assert generation["imageCount"] == 1
+    assert generation["method"] == "ai_estimate"
+    assert generation["profile"] == "none"
+    assert generation["fallbackReason"] is None
+    assert generation["quality"] is None
+    assert generation["cloudUrl"] is None
     assert generation["reference"] == {"description": "door", "meters": 0.9}
     room = (await client.get(f"/rooms/{room_id}")).json()
     assert room["status"] == "ready"

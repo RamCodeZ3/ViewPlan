@@ -47,6 +47,8 @@ class InterpretGeneration:
         if not generation.needs_interpretation or generation.status not in resumable:
             return False
 
+        generation.method = "ai_estimate"
+        generation.profile = generation.profile or "none"
         generation.begin_interpretation()
         await self.tracker.record(generation)
 
@@ -67,7 +69,7 @@ class InterpretGeneration:
     async def _interpret(self, generation: Generation) -> RoomSpec:
         images = [
             ImageInput(data=await self.storage.get(key), content_type=content_type_of(key))
-            for key in (generation.frame_keys or generation.image_keys)
+            for key in (generation.frame_keys + generation.image_keys)
         ]
         if generation.kind is GenerationKind.REVISION:
             room = await self.rooms.find(generation.room_id)

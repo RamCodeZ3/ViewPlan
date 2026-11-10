@@ -174,8 +174,12 @@ class FakeStorage:
 
 
 class FakeQueue:
+    async def active_profiles(self) -> list[str]:
+        return self.profiles
+
     def __init__(self) -> None:
         self.interpretations: list[UUID] = []
+        self.profiles: list[str] = []
 
     async def enqueue_interpretation(self, generation_id: UUID) -> None:
         self.interpretations.append(generation_id)

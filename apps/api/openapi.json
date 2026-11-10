@@ -495,6 +495,17 @@
       },
       "GenerationResponse": {
         "properties": {
+          "cloudUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloudurl"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -510,6 +521,17 @@
               }
             ],
             "title": "Error"
+          },
+          "fallbackReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallbackreason"
           },
           "finishedAt": {
             "anyOf": [
@@ -546,9 +568,43 @@
           "kind": {
             "$ref": "#/components/schemas/GenerationKind"
           },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
           "prompt": {
             "title": "Prompt",
             "type": "string"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
           },
           "reference": {
             "anyOf": [
@@ -597,6 +653,10 @@
           "prompt",
           "kind",
           "intent",
+          "method",
+          "fallbackReason",
+          "quality",
+          "profile",
           "imageCount",
           "reference",
           "reviewRequired",
@@ -628,10 +688,18 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "workerProfiles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Workerprofiles",
+            "type": "array"
           }
         },
         "required": [
-          "status"
+          "status",
+          "workerProfiles"
         ],
         "title": "HealthResponse",
         "type": "object"

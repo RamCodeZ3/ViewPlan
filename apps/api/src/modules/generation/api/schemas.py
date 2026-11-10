@@ -28,6 +28,11 @@ class GenerationResponse(ApiModel):
     prompt: str
     kind: GenerationKind
     intent: str | None
+    method: str | None
+    fallback_reason: str | None
+    quality: dict[str, object] | None
+    profile: str | None
+    cloud_url: str | None = None
     image_count: int
     reference: ReferenceMeasureResponse | None
     review_required: bool
@@ -47,7 +52,11 @@ class GenerationResponse(ApiModel):
             prompt=generation.prompt,
             kind=generation.kind,
             intent=generation.intent,
-            image_count=len(generation.frame_keys or generation.image_keys),
+            method=generation.method,
+            fallback_reason=generation.fallback_reason,
+            quality=generation.quality,
+            profile=generation.profile,
+            image_count=len(generation.frame_keys) + len(generation.image_keys),
             reference=(
                 ReferenceMeasureResponse(description=reference.description, meters=reference.meters)
                 if reference

@@ -1,9 +1,8 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 
 from core.config import get_settings
 from core.database import get_engine
@@ -21,10 +20,12 @@ from modules.installations.api.router import router as installations_router
 from modules.projects.api.router import router as projects_router
 from modules.rooms.api.router import project_rooms_router
 from modules.rooms.api.router import router as rooms_router
+from shared.schemas import ApiModel
 
 
-class HealthResponse(BaseModel):
+class HealthResponse(ApiModel):
     status: str
+    worker_profiles: list[str]
 
 
 @asynccontextmanager
@@ -58,8 +59,10 @@ def build_api_router() -> APIRouter:
         api.include_router(router)
 
     @api.get("/health", tags=["health"])
-    async def health() -> HealthResponse:
-        return HealthResponse(status="ok")
+    async def health(request: Request) -> HealthResponse:
+        queue = getattr(request.app.state, "job_queue", None)
+        profiles = await queue.active_profiles() if queue else []
+        return HealthResponse(status="ok", worker_profiles=profiles)
 
     return api
 

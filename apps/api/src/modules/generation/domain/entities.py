@@ -107,6 +107,19 @@ class Generation:
             raise InvalidGenerationTransition(self.id, self.status, target)
         self.status = target
 
+    def begin_extraction(self) -> None:
+        self._transition(
+            {GenerationStatus.QUEUED, GenerationStatus.EXTRACTING}, GenerationStatus.EXTRACTING
+        )
+        self.started_at = self.started_at or _now()
+
+    def begin_reconstruction(self) -> None:
+        self._transition(
+            {GenerationStatus.QUEUED, GenerationStatus.EXTRACTING, GenerationStatus.RECONSTRUCTING},
+            GenerationStatus.RECONSTRUCTING,
+        )
+        self.started_at = self.started_at or _now()
+
     def begin_interpretation(self) -> None:
         self._transition(
             {

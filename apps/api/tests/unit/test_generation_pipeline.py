@@ -165,3 +165,14 @@ async def test_revision_with_invalid_intent_fails_readably() -> None:
     await h.generations.save(generation)
     assert not await h.interpret().execute(generation.id)
     assert h.generations.items[generation.id].error == "The room revision has no valid intent"
+
+
+async def test_video_frames_and_supplementary_photos_are_both_interpreted() -> None:
+    h = Harness()
+    generation = await h.generation()
+    generation.frame_keys = ["generations/test/frames/0.jpg"]
+    await h.storage.put(generation.frame_keys[0], b"frame", "image/jpeg")
+    await h.generations.save(generation)
+    await h.interpret().execute(generation.id)
+    images, _, _ = h.ai.calls[0]
+    assert [image.data for image in images] == [b"frame", b"png"]

@@ -2,6 +2,7 @@ from uuid import uuid4
 
 from httpx import AsyncClient
 
+from tests.integration.conftest import Services
 from tests.specs import load_fixture
 
 OWNER = {"X-Owner-Id": "owner-1"}
@@ -109,4 +110,12 @@ async def test_analysis_is_not_available_yet(client: AsyncClient) -> None:
 
 
 async def test_health(client: AsyncClient) -> None:
-    assert (await client.get("/health")).json() == {"status": "ok"}
+    assert (await client.get("/health")).json() == {"status": "ok", "workerProfiles": []}
+
+
+async def test_health_reports_active_workers(client: AsyncClient, services: Services) -> None:
+    services.queue.profiles = ["cpu", "cuda"]
+    assert (await client.get("/health")).json() == {
+        "status": "ok",
+        "workerProfiles": ["cpu", "cuda"],
+    }

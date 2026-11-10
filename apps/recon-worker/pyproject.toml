@@ -5,11 +5,30 @@ description = "Room interpretation worker"
 requires-python = ">=3.12,<3.13"
 dependencies = ["sim-api", "arq>=0.26,<1", "numpy>=2,<3", "pillow>=11,<13"]
 
+[project.optional-dependencies]
+cpu = ["torch>=2.5,<3"]
+cuda = ["torch>=2.5,<3"]
+
 [tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
 package = false
 
 [tool.uv.sources]
 sim-api = { workspace = true }
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cuda", extra = "cuda" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
 
 [dependency-groups]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "mypy>=1.13", "ruff>=0.7"]
@@ -23,7 +42,7 @@ src = ["src", "tests"]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["config", "pipeline", "worker"]
+known-first-party = ["config", "frames", "pipeline", "profile", "routing", "worker"]
 known-third-party = ["core", "shared", "modules", "infrastructure"]
 
 [tool.mypy]

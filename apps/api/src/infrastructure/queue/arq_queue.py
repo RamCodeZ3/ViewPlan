@@ -3,6 +3,8 @@ from uuid import UUID
 from arq import ArqRedis, create_pool
 from arq.connections import RedisSettings
 
+from .worker_registry import WorkerRegistry
+
 INTERPRET_JOB = "frames_generation"
 
 
@@ -20,6 +22,9 @@ class ArqJobQueue:
 
     async def enqueue_interpretation(self, generation_id: UUID) -> None:
         await self._pool.enqueue_job(INTERPRET_JOB, str(generation_id), _queue_name="frames")
+
+    async def active_profiles(self) -> list[str]:
+        return await WorkerRegistry(self._pool).active_profiles()
 
     async def close(self) -> None:
         await self._pool.aclose()

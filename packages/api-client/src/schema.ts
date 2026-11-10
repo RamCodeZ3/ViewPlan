@@ -428,6 +428,8 @@ export interface components {
     GenerationKind: "initial" | "revision";
     /** GenerationResponse */
     GenerationResponse: {
+      /** Cloudurl */
+      cloudUrl?: string | null;
       /**
        * Createdat
        * Format: date-time
@@ -435,6 +437,8 @@ export interface components {
       createdAt: string;
       /** Error */
       error: string | null;
+      /** Fallbackreason */
+      fallbackReason: string | null;
       /** Finishedat */
       finishedAt: string | null;
       /**
@@ -447,8 +451,16 @@ export interface components {
       /** Intent */
       intent: string | null;
       kind: components["schemas"]["GenerationKind"];
+      /** Method */
+      method: string | null;
+      /** Profile */
+      profile: string | null;
       /** Prompt */
       prompt: string;
+      /** Quality */
+      quality: {
+        [key: string]: unknown;
+      } | null;
       reference: components["schemas"]["ReferenceMeasureResponse"] | null;
       /** Reviewrequired */
       reviewRequired: boolean;
@@ -483,6 +495,8 @@ export interface components {
     HealthResponse: {
       /** Status */
       status: string;
+      /** Workerprofiles */
+      workerProfiles: string[];
     };
     /** InstallationResponse */
     InstallationResponse: {

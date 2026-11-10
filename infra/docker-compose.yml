@@ -59,20 +59,61 @@ services:
     profiles: ["app"]
     build:
       context: ..
+      dockerfile: infra/Dockerfile.frames
+    env_file:
+      - path: ../.env
+        required: false
+    environment: &worker-environment
+      DATABASE_URL: postgresql+asyncpg://sim:sim@postgres:5432/sim
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT_URL: http://minio:9000
+      RECON_PROFILE: none
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio:
+        condition: service_started
+
+  recon-cpu:
+    profiles: ["recon-cpu"]
+    build:
+      context: ..
       dockerfile: infra/Dockerfile.recon
     env_file:
       - path: ../.env
         required: false
     environment:
-      DATABASE_URL: postgresql+asyncpg://sim:sim@postgres:5432/sim
-      REDIS_URL: redis://redis:6379/0
-      S3_ENDPOINT_URL: http://minio:9000
+      <<: *worker-environment
+      RECON_PROFILE: cpu
     depends_on:
-      - api
-    deploy:
-      resources:
-        limits:
-          memory: 6g
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio:
+        condition: service_started
+
+  recon-gpu:
+    profiles: ["recon-gpu"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.recon-cuda
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      <<: *worker-environment
+      RECON_PROFILE: cuda
+    gpus: all
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio:
+        condition: service_started
 
 volumes:
   postgres-data:

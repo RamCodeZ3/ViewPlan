@@ -18,6 +18,7 @@ from infrastructure.reconstruction.mapanything import MapAnythingReconstructor
 from infrastructure.storage.s3 import S3ObjectStorage
 
 from config import get_worker_settings
+from labeler_factory import build_labelers
 from pipeline import GenerationPipeline
 from profile import detect_hardware, select_profile
 from routing import RedisReconstructionQueue
@@ -50,6 +51,7 @@ async def startup(ctx: Context) -> None:
             else None
         ),
         settings=settings,
+        labelers=build_labelers(settings, ctx["profile"]),
     )
     profile = ctx["profile"]
     logger.info("Reconstruction worker profile=%s queue=%s", profile, ctx["queue_name"])

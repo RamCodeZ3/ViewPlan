@@ -42,6 +42,7 @@ class InterpretGeneration:
             GenerationStatus.QUEUED,
             GenerationStatus.EXTRACTING,
             GenerationStatus.RECONSTRUCTING,
+            GenerationStatus.LABELING,
             GenerationStatus.INTERPRETING,
         }
         if not generation.needs_interpretation or generation.status not in resumable:

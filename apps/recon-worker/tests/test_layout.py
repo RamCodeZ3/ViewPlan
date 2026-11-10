@@ -36,6 +36,7 @@ def test_noisy_room_with_openings() -> None:
     assert sorted(w.length for w in layout.walls) == pytest.approx([4, 4, 5, 5], abs=0.08)
     assert {o.type for o in layout.openings} == {"door", "window"}
     door = next(o for o in layout.openings if o.type == "door")
+    assert door.sill == 0
     assert door.width == pytest.approx(1, abs=0.2)
     assert door.height == pytest.approx(2.1, abs=0.2)
     spec, quality = assemble(layout, check_reference(layout, ReferenceMeasure("wall", 5)), 8)
@@ -88,3 +89,15 @@ def test_rotated_room_and_height_reference() -> None:
     assert sorted(w.length for w in layout.walls) == pytest.approx([4, 4, 5, 5], abs=0.08)
     assert check_reference(layout, ReferenceMeasure("altura", 2.7)).error < 0.02
     assert check_reference(layout, ReferenceMeasure("puerta", 1)).error < 0.2
+
+
+def test_concave_room_falls_back_instead_of_publishing_partial_walls() -> None:
+    points = box_points(0)
+    points = points[(points[:, 0] <= 2) | (points[:, 2] <= 2)]
+    along, y = np.meshgrid(np.linspace(2, 4, 80), np.linspace(0, 2.7, 70))
+    first = np.column_stack((np.full(along.size, 2), y.ravel(), along.ravel()))
+    along, y = np.meshgrid(np.linspace(2, 5, 80), np.linspace(0, 2.7, 70))
+    second = np.column_stack((along.ravel(), y.ravel(), np.full(along.size, 2)))
+    layout = detect_layout(np.concatenate((points, first, second)))
+    assert layout.floor_found and layout.height == pytest.approx(2.7, abs=0.05)
+    assert not layout.complete

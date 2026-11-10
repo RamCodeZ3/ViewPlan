@@ -4,6 +4,7 @@ from uuid import UUID
 
 from modules.rooms.domain.room_spec import RoomSpec
 
+from .detections import FrameDetections, MeasuredBox
 from .entities import Generation, ImageInput, ReferenceMeasure, RoomIntent
 from .reconstruction import Reconstruction
 
@@ -77,3 +78,15 @@ class ReconstructionQueue(Protocol):
 
 class SceneReconstructor(Protocol):
     async def reconstruct(self, frames: list[ImageInput]) -> Reconstruction: ...
+
+
+class ObjectLabeler(Protocol):
+    async def label(
+        self, frames: list[ImageInput], categories: list[str]
+    ) -> list[FrameDetections]: ...
+
+
+class MeasuredBoxLabeler(Protocol):
+    async def name_boxes(
+        self, frames: list[ImageInput], boxes: list[MeasuredBox], categories: list[str]
+    ) -> list[str]: ...

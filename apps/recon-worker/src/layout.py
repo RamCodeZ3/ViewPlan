@@ -62,7 +62,7 @@ def detect_layout(
             np.linalg.norm(vertex - old) < tolerance for old in vertices
         ):
             vertices.append(vertex)
-    if len(vertices) < 3:
+    if len(vertices) < 3 or len(vertices) != len(boundaries):
         return Layout([], [], height, transform, aligned, True)
     polygon = np.asarray(vertices)
     center = polygon.mean(axis=0)
@@ -128,11 +128,15 @@ def detect_gaps(
         if width < 0.45 or opening_height < 0.45 or len(cells) < 0.8 * np.prod(high - low):
             continue
         sill = float(yedges[low[1]])
+        is_door = sill < step * 1.5
+        if is_door:
+            opening_height += sill
+            sill = 0.0
         openings.append(
             Opening(
                 id=f"{wall.id}-o{len(openings) + 1}",
                 wall=wall.id,
-                type="door" if sill < step * 1.5 else "window",
+                type="door" if is_door else "window",
                 offset=float(xedges[low[0]]),
                 width=width,
                 height=opening_height,

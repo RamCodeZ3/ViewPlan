@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from config import WorkerSettings
 from frames import FrameExtractionFailed, extract_frames
+from labeling import Labelers
 from metric import ReconstructGeneration
 from profile import frame_count
 from routing import route_generation
@@ -51,6 +52,7 @@ class GenerationPipeline:
 
     reconstructor: SceneReconstructor | None = None
     settings: WorkerSettings | None = None
+    labelers: Labelers | None = None
 
     async def frames(self, generation_id: UUID, settings: WorkerSettings) -> None:
         decision = await route_generation(self.queue)
@@ -115,7 +117,10 @@ class GenerationPipeline:
             generation = await load_generation(context.tracker.generations, generation_id)
             if generation.status is GenerationStatus.INTERPRETING:
                 return True
-            if generation.status is not GenerationStatus.RECONSTRUCTING:
+            if generation.status not in {
+                GenerationStatus.RECONSTRUCTING,
+                GenerationStatus.LABELING,
+            }:
                 return False
             return await ReconstructGeneration(
                 self.reconstructor,
@@ -123,6 +128,7 @@ class GenerationPipeline:
                 context.rooms,
                 context.tracker,
                 self.settings or WorkerSettings(),
+                self.labelers,
             ).execute(generation)
 
         if await self._guarded(generation_id, reconstruct, fallback=False):

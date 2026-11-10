@@ -1186,7 +1186,7 @@ Capable reconstruction workers use the lazy MapAnything adapter with the Apache 
 `facebook/map-anything-apache` in a killable subprocess. CPU uses reduced resolution and
 memory-efficient inference; CUDA uses mixed precision. Numpy-only plane RANSAC extracts the
 lowest large floor plane, ceiling and vertical walls. The MVP closes a convex polygon from
-wall half-planes; concave layouts need review. Opening candidates are enclosed gaps in wall
+wall half-planes; inconsistent or concave closures fall back to Gemini for review. Opening candidates are enclosed gaps in wall
 point density. This cannot distinguish missing observations from genuine openings reliably.
 Reference checking matches the closest measured dimension in the described category (wall
 length by default; height or door/window width when named). Errors below 10% are accepted,
@@ -1195,3 +1195,27 @@ Incomplete layout passes detected height to Gemini as a hint. Successful metric 
 pause at `awaiting_review`, keep the unchanged RoomSpec contract, persist quality and a reduced
 POINTS GLB at `generations/{id}/cloud.glb`, and presign `cloudUrl` on generation reads.
 Synthetic geometry tests require numpy only; no ML models are downloaded in tests.
+
+### Local objects (phase 5)
+
+`ObjectLabeler.label(frames, categories)` returns normalized xyxy boxes with confidence and
+optional full-frame masks. MapAnything supplies the exact preprocessed image matching each
+depth grid, preventing crop/resize drift. Numpy projects pixels with Z-depth, intrinsics and
+cam-to-world pose, applies the same floor transform and scale as the layout, merges overlapping
+boxes of the same label, and extends each box to the floor. RoomSpec shape is unchanged.
+`labels.json` records measured boxes and labels at `generations/{id}/labels.json`.
+CUDA tries SAM 3 then Qwen for unnamed detections; CPU uses Ollama Qwen by default and may
+try a local Geti Instant Learn SAM3 OpenVINO export with `SAM3_OPENVINO_MODEL_DIR`. SAM adapters
+run in timeout-controlled subprocesses with lazy imports. Ollama defaults to `qwen3-vl:8b`;
+any model containing `-cloud` is rejected. Configure `OLLAMA_URL` to reach the local server
+from the worker (a host Ollama service needs a reachable host address inside Docker).
+If local detection fails, numpy clusters the non-structural cloud into measured boxes and
+Gemini names them with `fallbackReason=labeler_unavailable`. Confidence below
+`LABELER_CONFIDENCE_THRESHOLD` (0.4) triggers Gemini only for those boxes (`low_confidence`).
+A separate names-only port prevents Gemini from modifying geometry. Method remains `metric`.
+If Gemini is unavailable too, measurements remain available for review with `quality.labelWarning`.
+Object labeling emits `labeling` before pausing at `awaiting_review`. Review remains mandatory
+for metric generations. This phase is covered with synthetic projection and fake-port tests.
+The optional CPU OpenVINO runtime can be installed with Docker build argument
+`INSTALL_SAM3_OPENVINO=true`; mount its exported models and set `SAM3_OPENVINO_MODEL_DIR`.
+ML dependencies remain Docker-only and are never required by base workspace sync or tests.

@@ -63,5 +63,5 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [[tool.mypy.overrides]]
-module = ["mapanything.*", "torch", "torch.*"]
+module = ["mapanything.*", "torch", "torch.*", "sam3.*", "instantlearn.*"]
 ignore_missing_imports = true

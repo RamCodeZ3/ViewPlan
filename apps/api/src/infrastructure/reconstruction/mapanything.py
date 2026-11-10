@@ -1,7 +1,9 @@
 import asyncio
+import base64
 import json
 import sys
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -46,13 +48,19 @@ class MapAnythingReconstructor:
             if process.returncode:
                 raise ReconstructionFailed("MapAnything is unavailable or reconstruction failed")
             data = json.loads(await asyncio.to_thread((root / "result.json").read_text))
-            return Reconstruction([ReconstructedFrame(**frame) for frame in data])
+            result = []
+            for frame in data:
+                encoded = frame.pop("image_base64", None)
+                image = ImageInput(base64.b64decode(encoded), "image/jpeg") if encoded else None
+                result.append(ReconstructedFrame(**frame, processed_image=image))
+            return Reconstruction(result)
 
 
 def _run(root: Path, profile: str, resolution: int) -> None:
     import torch
     from mapanything.models import MapAnything
     from mapanything.utils.image import load_images
+    from PIL import Image
 
     model = MapAnything.from_pretrained("facebook/map-anything-apache").to(profile).eval()
     views = load_images(
@@ -74,8 +82,13 @@ def _run(root: Path, profile: str, resolution: int) -> None:
         depth = prediction["depth_z"][0, ..., 0].detach().cpu().numpy()
         mask = prediction["mask"][0, ..., 0].detach().cpu().numpy()
         depth[~mask.astype(bool)] = 0
+        image = prediction["img_no_norm"][0].detach().cpu().numpy()
+        image = Image.fromarray((image.clip(0, 1) * 255).astype("uint8"))
+        buffer = BytesIO()
+        image.save(buffer, format="JPEG")
         result.append(
             {
+                "image_base64": base64.b64encode(buffer.getvalue()).decode(),
                 "depth": depth.tolist(),
                 "pose": prediction["camera_poses"][0].detach().cpu().tolist(),
                 "intrinsics": prediction["intrinsics"][0].detach().cpu().tolist(),

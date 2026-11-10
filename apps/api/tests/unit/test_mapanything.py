@@ -29,6 +29,7 @@ async def test_lazy_adapter_reads_subprocess_result(monkeypatch: pytest.MonkeyPa
             json.dumps(
                 [
                     {
+                        "image_base64": "cHJvY2Vzc2Vk",
                         "depth": [[1.0]],
                         "pose": [
                             [1.0, 0.0, 0.0, 0.0],
@@ -47,6 +48,7 @@ async def test_lazy_adapter_reads_subprocess_result(monkeypatch: pytest.MonkeyPa
     result = await MapAnythingReconstructor("cpu").reconstruct([ImageInput(b"image", "image/jpeg")])
     assert result.frames[0].depth == [[1.0]]
     assert result.metric_scale == 1
+    assert result.frames[0].processed_image == ImageInput(b"processed", "image/jpeg")
 
 
 async def test_timeout_kills_and_reaps_process(monkeypatch: pytest.MonkeyPatch) -> None:

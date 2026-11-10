@@ -1,6 +1,7 @@
 """GenerationPipeline against a real database (TEST_DATABASE_URL), with fake AI and storage."""
 
 import asyncio
+import json
 import os
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from modules.generation.application.pipeline import UNEXPECTED_FAILURE
+from modules.generation.domain.detections import Detection, FrameDetections, MeasuredBox
 from modules.generation.domain.entities import (
     Generation,
     GenerationKind,
@@ -33,6 +35,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from labeling import Labelers
 from pipeline import GenerationPipeline
 
 DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
@@ -59,8 +62,11 @@ class Storage:
 
 
 class Events:
+    def __init__(self) -> None:
+        self.statuses: list[object] = []
+
     async def publish(self, channel: str, payload: dict[str, object]) -> None:
-        return None
+        self.statuses.append(payload["status"])
 
 
 class ExplodingAi:
@@ -357,8 +363,10 @@ class BoxReconstructor:
         return Reconstruction(result)
 
 
+@pytest.mark.parametrize("low_confidence", [False, True])
 async def test_metric_reconstruction_persists_review_and_cloud(
     factory: async_sessionmaker[AsyncSession],
+    low_confidence: bool,
 ) -> None:
     generation_id, room_id = await _queued_generation(factory)
     async with factory() as session:
@@ -368,11 +376,20 @@ async def test_metric_reconstruction_persists_review_and_cloud(
         generation.begin_reconstruction()
         generation.profile = "cpu"
         generation.reference = ReferenceMeasure("wall", 5)
+        generation.image_keys = ["img/00.jpg"] * 6
         await repository.save(generation)
         await session.commit()
     storage = Storage()
+    events = Events()
     pipeline = GenerationPipeline(
-        factory, ExplodingAi(), storage, Events(), reconstructor=BoxReconstructor()
+        factory,
+        ExplodingAi(),
+        storage,
+        events,
+        reconstructor=BoxReconstructor(),
+        labelers=Labelers(
+            qwen=LowConfidenceLabeler() if low_confidence else EmptyLabeler(), gemini=BoxNamer()
+        ),
     )
     await pipeline.reconstruct(generation_id)
     await pipeline.reconstruct(generation_id)
@@ -381,7 +398,30 @@ async def test_metric_reconstruction_persists_review_and_cloud(
         room = await SqlAlchemyRoomRepository(session).get(room_id)
     assert result is not None and room is not None
     assert result.status is GenerationStatus.AWAITING_REVIEW
-    assert result.method == "metric" and result.fallback_reason is None
+    assert result.method == "metric"
+    assert result.fallback_reason == ("low_confidence" if low_confidence else None)
+    assert events.statuses == ["labeling", "awaiting_review"]
     assert result.quality and result.quality["cloudStored"] is True
     assert room.spec and room.spec.dimensions.height == pytest.approx(2.7, abs=0.1)
     assert storage.objects[f"generations/{generation_id}/cloud.glb"][:4] == b"glTF"
+    labels = json.loads(storage.objects[f"generations/{generation_id}/labels.json"])
+    assert len(labels) == len(room.spec.objects) == (1 if low_confidence else 0)
+    if low_confidence:
+        assert labels[0]["label"] == room.spec.objects[0].type == "chair"
+
+
+class EmptyLabeler:
+    async def label(self, frames: list[ImageInput], categories: list[str]) -> list[FrameDetections]:
+        return []
+
+
+class LowConfidenceLabeler:
+    async def label(self, frames: list[ImageInput], categories: list[str]) -> list[FrameDetections]:
+        return [FrameDetections(0, [Detection("other", 0.2, (0.2, 0.2, 0.6, 0.6))])]
+
+
+class BoxNamer:
+    async def name_boxes(
+        self, frames: list[ImageInput], boxes: list[MeasuredBox], categories: list[str]
+    ) -> list[str]:
+        return ["chair"] * len(boxes)

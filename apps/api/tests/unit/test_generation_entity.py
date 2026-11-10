@@ -65,3 +65,25 @@ def test_video_stages_preserve_start_time_and_allow_retries() -> None:
         generation.begin_extraction()
     with pytest.raises(InvalidGenerationTransition):
         generation.begin_reconstruction()
+
+
+def test_labeling_pauses_for_review() -> None:
+    from uuid import uuid4
+
+    generation = Generation.create(uuid4(), "", [], None, False)
+    generation.begin_reconstruction()
+    generation.begin_labeling()
+    assert str(generation.status) == "labeling"
+    generation.begin_labeling()
+    generation.finish_labeling()
+    assert generation.status is GenerationStatus.AWAITING_REVIEW
+    with pytest.raises(InvalidGenerationTransition):
+        generation.begin_labeling()
+
+
+def test_labeling_retry_can_fall_back_to_interpretation() -> None:
+    generation = _generation()
+    generation.begin_reconstruction()
+    generation.begin_labeling()
+    generation.begin_interpretation()
+    assert generation.status is GenerationStatus.INTERPRETING

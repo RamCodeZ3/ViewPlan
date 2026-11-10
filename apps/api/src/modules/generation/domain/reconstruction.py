@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from .entities import ImageInput
+
 
 @dataclass(frozen=True, slots=True)
 class ReconstructedFrame:
@@ -9,6 +11,7 @@ class ReconstructedFrame:
     pose: list[list[float]]
     intrinsics: list[list[float]]
     confidence: list[list[float]] | None = None
+    processed_image: ImageInput | None = None
 
 
 @dataclass(frozen=True, slots=True)

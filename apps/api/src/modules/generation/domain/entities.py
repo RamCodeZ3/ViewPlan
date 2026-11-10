@@ -120,12 +120,21 @@ class Generation:
         )
         self.started_at = self.started_at or _now()
 
+    def begin_labeling(self) -> None:
+        self._transition(
+            {GenerationStatus.RECONSTRUCTING, GenerationStatus.LABELING}, GenerationStatus.LABELING
+        )
+
+    def finish_labeling(self) -> None:
+        self._transition({GenerationStatus.LABELING}, GenerationStatus.AWAITING_REVIEW)
+
     def begin_interpretation(self) -> None:
         self._transition(
             {
                 GenerationStatus.QUEUED,
                 GenerationStatus.EXTRACTING,
                 GenerationStatus.RECONSTRUCTING,
+                GenerationStatus.LABELING,
                 GenerationStatus.INTERPRETING,
             },
             GenerationStatus.INTERPRETING,

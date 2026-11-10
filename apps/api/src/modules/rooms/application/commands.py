@@ -27,4 +27,3 @@ class UpdateRoomSpecCommand:
 @dataclass(frozen=True, slots=True)
 class CompleteRoomGenerationCommand:
     room_id: UUID
-    model_key: str

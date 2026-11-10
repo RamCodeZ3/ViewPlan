@@ -311,7 +311,7 @@ export interface components {
       referenceMeters?: number | null;
       /**
        * Review
-       * @description Pause for spec review before building
+       * @description Pause for spec review before completing
        * @default false
        */
       review: boolean;
@@ -466,12 +466,7 @@ export interface components {
      * @enum {string}
      */
     GenerationStatus:
-      | "queued"
-      | "interpreting"
-      | "awaiting_review"
-      | "building"
-      | "completed"
-      | "failed";
+      "queued" | "interpreting" | "awaiting_review" | "completed" | "failed";
     /** HealthResponse */
     HealthResponse: {
       /** Status */
@@ -605,8 +600,6 @@ export interface components {
        * Format: uuid
        */
       id: string;
-      /** Modelurl */
-      modelUrl: string | null;
       /** Name */
       name: string;
       /**

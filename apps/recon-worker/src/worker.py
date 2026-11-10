@@ -13,7 +13,6 @@ from infrastructure.storage.s3 import S3ObjectStorage
 
 from config import get_worker_settings
 from pipeline import GenerationPipeline
-from runner import BlenderRoomBuilder, resolve_blender
 
 logger = logging.getLogger(__name__)
 
@@ -26,21 +25,10 @@ async def startup(ctx: Context) -> None:
     storage = S3ObjectStorage(settings)
     await storage.ensure_bucket()
     events = RedisEventBus.from_url(settings.redis_url)
-    blender = resolve_blender(settings.blender_bin)
-    if blender is None:
-        logger.warning("Blender was not found (BLENDER_BIN or PATH): build jobs will fail")
-    else:
-        logger.info("Using Blender at %s", blender)
     ctx["events"] = events
     ctx["pipeline"] = GenerationPipeline(
         session_factory=get_session_factory(),
         ai=build_ai_provider(settings),
-        builder=BlenderRoomBuilder(
-            blender_bin=blender or settings.blender_bin or "blender",
-            timeout=settings.blender_timeout_seconds,
-            memory_limit_mb=settings.blender_memory_limit_mb,
-            draco=settings.blender_draco,
-        ),
         storage=storage,
         events=events,
     )
@@ -58,13 +46,8 @@ async def interpret_generation(ctx: Context, generation_id: str) -> None:
     await pipeline.interpret(UUID(generation_id))
 
 
-async def build_generation(ctx: Context, generation_id: str) -> None:
-    pipeline: GenerationPipeline = ctx["pipeline"]
-    await pipeline.build(UUID(generation_id))
-
-
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [interpret_generation, build_generation]
+    functions: ClassVar[list[Any]] = [interpret_generation]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings: ClassVar[RedisSettings] = redis_settings(get_worker_settings().redis_url)

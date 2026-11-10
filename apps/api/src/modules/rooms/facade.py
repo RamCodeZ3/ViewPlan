@@ -26,7 +26,6 @@ from .infrastructure.repository import SqlAlchemyRoomRepository
 class RoomSummary:
     id: UUID
     spec: RoomSpec | None
-    model_key: str | None
 
 
 class RoomsFacade:
@@ -42,7 +41,7 @@ class RoomsFacade:
             room = await GetRoom(self._rooms).execute(room_id)
         except RoomNotFound:
             return None
-        return RoomSummary(id=room.id, spec=room.spec, model_key=room.model_key)
+        return RoomSummary(id=room.id, spec=room.spec)
 
     async def replace_spec(self, room_id: UUID, spec: RoomSpec) -> None:
         await UpdateRoomSpec(self._rooms, self._transaction).execute(
@@ -52,9 +51,9 @@ class RoomsFacade:
     async def start_generation(self, room_id: UUID) -> None:
         await StartRoomGeneration(self._rooms, self._transaction).execute(room_id)
 
-    async def complete_generation(self, room_id: UUID, model_key: str) -> None:
+    async def complete_generation(self, room_id: UUID) -> None:
         await CompleteRoomGeneration(self._rooms, self._transaction).execute(
-            CompleteRoomGenerationCommand(room_id=room_id, model_key=model_key)
+            CompleteRoomGenerationCommand(room_id=room_id)
         )
 
     async def fail_generation(self, room_id: UUID) -> None:

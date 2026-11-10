@@ -5,7 +5,7 @@ requires-python = "==3.12.*"
 [manifest]
 members = [
     "sim-api",
-    "sim-blender-worker",
+    "sim-recon-worker",
 ]
 
 [[package]]
@@ -1720,9 +1720,9 @@ dev = [
 ]
 
 [[package]]
-name = "sim-blender-worker"
+name = "sim-recon-worker"
 version = "0.1.0"
-source = { virtual = "apps/blender-worker" }
+source = { virtual = "apps/recon-worker" }
 dependencies = [
     { name = "arq" },
     { name = "sim-api" },

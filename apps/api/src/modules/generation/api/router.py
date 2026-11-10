@@ -40,7 +40,7 @@ async def start_generation(
     spec: Annotated[RoomSpec | None, Depends(read_spec)],
     use_case: Annotated[StartGeneration, Depends(get_start_generation)],
     prompt: Annotated[str, Form(max_length=4000)] = "",
-    review: Annotated[bool, Form(description="Pause for spec review before building")] = False,
+    review: Annotated[bool, Form(description="Pause for spec review before completing")] = False,
 ) -> GenerationAccepted:
     generation = await use_case.execute(
         StartGenerationCommand(

@@ -1,17 +1,18 @@
 # Security Camera Simulator
 
 Upload photos of a room, get a 3D model of it, then place cameras, enclosures and conduits to
-study coverage and cabling. This repository contains the FastAPI API, the Blender generation worker,
+study coverage and cabling. This repository contains the FastAPI API, the interpretation worker,
 the `RoomSpec` contract and the Next.js web app. See `AGENTS.md` for the architecture and
 `docs/ui/UI_SPEC.md` for the UI.
 
 ```text
 apps/web             Next.js app (App Router, Tailwind CSS v4, Redux Toolkit)
 apps/api             FastAPI modular monolith (projects, rooms, generation, catalog, installations)
-apps/blender-worker  ARQ worker: Gemini interpretation + headless Blender build to .glb
+apps/recon-worker    ARQ worker: Gemini interpretation to a validated RoomSpec
+packages/room-geometry Browser geometry, mounting surfaces and occluders
 packages/room-spec   room-spec.schema.json (source of truth) and shared fixtures
 assets/catalog       catalog metadata (*.json) and the .glb models you add
-infra                docker-compose, Dockerfile.api, Dockerfile.worker
+infra                docker-compose, Dockerfile.api, Dockerfile.recon
 ```
 
 ## Requirements
@@ -19,8 +20,6 @@ infra                docker-compose, Dockerfile.api, Dockerfile.worker
 - Python 3.12 and [uv](https://docs.astral.sh/uv/)
 - Node 24 and pnpm 9
 - Docker or Podman (Postgres 16, Redis 7, MinIO)
-- Blender 5.2 on the worker host (`BLENDER_BIN` = executable or release folder, or `blender` on the PATH),
-  or use `infra/Dockerfile.worker`, which pins 5.2.3
 
 ## Getting started
 
@@ -45,10 +44,8 @@ worker and the web app:
 If a local PostgreSQL already uses port 5432, set `POSTGRES_HOST_PORT=5433` and the same port in
 `DATABASE_URL` in `.env`. `pnpm infra:down` stops the containers.
 
-The worker builds rooms with Blender 5.2 (`BLENDER_BIN` = executable or release folder, or
-`blender` on the PATH). Without a system install, extract the official release, e.g.
-`curl -fsSL https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz | tar -xJ -C ~/.local/opt`
-and set `BLENDER_BIN=~/.local/opt/blender-5.2.3-linux-x64`. Or run the backend in containers:
+Rooms are built in the browser from the validated spec using `@sim/room-geometry`.
+The worker only interprets photos. To run the backend in containers:
 `docker compose -f infra/docker-compose.yml --profile app up --build`.
 
 Tests: `pnpm test`. API integration tests need `TEST_DATABASE_URL` pointing at a throwaway
@@ -94,16 +91,17 @@ curl -N http://localhost:8000/api/v1/generations/$GEN/events      # SSE status s
 curl -X POST http://localhost:8000/api/v1/generations/$GEN/approve # after editing the spec
 ```
 
-Statuses: `queued → interpreting → [awaiting_review → queued] → building → completed | failed`.
+Statuses: `queued → interpreting → [awaiting_review] → completed | failed`.
+Direct specs and approvals complete immediately; no model is stored on the server.
+The editor offers a local `.glb` download.
 
 ## Tests
 
 ```bash
 cd apps/api && uv run pytest              # unit + contract; integration needs a database
 TEST_DATABASE_URL=postgresql+asyncpg://sim:sim@localhost:5432/sim_test uv run pytest
-cd apps/blender-worker && BLENDER_BIN=/path/to/blender-5.2.3-linux-x64 uv run pytest
+cd apps/recon-worker && uv run pytest
 ```
 
 Without `TEST_DATABASE_URL`, integration tests start Postgres with testcontainers, and the Redis and
-MinIO adapter tests always do; all of them are skipped when Docker is unavailable. Blender tests are
-skipped when no Blender binary is found.
+MinIO adapter tests always do; all of them are skipped when Docker is unavailable. Worker integration tests need `TEST_DATABASE_URL`.

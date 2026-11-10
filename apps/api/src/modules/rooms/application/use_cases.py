@@ -114,7 +114,7 @@ class CompleteRoomGeneration:
 
     async def execute(self, command: CompleteRoomGenerationCommand) -> Room:
         room = await _load(self.rooms, command.room_id)
-        room.complete_generation(command.model_key)
+        room.complete_generation()
         await self.rooms.save(room)
         await self.uow.commit()
         return room

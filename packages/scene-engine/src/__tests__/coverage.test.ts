@@ -74,3 +74,15 @@ describe("computeFloorCoverage", () => {
     expect(coverage.ratio).toBeCloseTo(0.5, 1);
   });
 });
+
+it("sees through the rendered door and window gaps, while their edges block rays", () => {
+  expect(isOccluded([1.65, 1, 1], [1.65, 1, -1], occluders)).toBe(false);
+  expect(isOccluded([1.1, 1, 1], [1.1, 1, -1], occluders)).toBe(true);
+  expect(isOccluded([2.5, 1.4, 3], [2.5, 1.4, 5], occluders)).toBe(false);
+  expect(isOccluded([2.5, 0.5, 3], [2.5, 0.5, 5], occluders)).toBe(true);
+});
+
+it("uses furniture parts for visibility while retaining the footprint for floor occupancy", () => {
+  expect(isOccluded([2, 0.3, 0.5], [2, 0.3, 2.5], occluders)).toBe(false);
+  expect(isOccluded([2, 0.72, 0.5], [2, 0.72, 2.5], occluders)).toBe(true);
+});

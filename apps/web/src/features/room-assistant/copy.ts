@@ -23,7 +23,6 @@ export const assistantCopy = {
     queued: "En cola…",
     interpreting: "La IA está revisando la sala…",
     awaiting_review: "Esperando revisión…",
-    building: "Construyendo el modelo 3D…",
     completed: "Listo",
     failed: "Falló",
   } satisfies Record<GenerationStatus, string>,

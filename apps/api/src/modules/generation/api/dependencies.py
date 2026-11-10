@@ -53,10 +53,8 @@ def get_latest_generation(session: SessionDep) -> GetLatestGeneration:
     return GetLatestGeneration(generations=SqlAlchemyGenerationRepository(session))
 
 
-def get_approve_generation(
-    session: SessionDep, queue: JobQueueDep, tracker: TrackerDep
-) -> ApproveGeneration:
-    return ApproveGeneration(rooms=FacadeRoomGateway(session), queue=queue, tracker=tracker)
+def get_approve_generation(session: SessionDep, tracker: TrackerDep) -> ApproveGeneration:
+    return ApproveGeneration(rooms=FacadeRoomGateway(session), tracker=tracker)
 
 
 def get_fresh_get_generation() -> GetGeneration:

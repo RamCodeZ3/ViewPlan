@@ -81,11 +81,6 @@ class StaticAi:
         return SPEC
 
 
-class Builder:
-    async def build(self, spec: RoomSpec, output: Path) -> None:
-        await asyncio.to_thread(output.write_bytes, b"glb")
-
-
 @pytest.fixture(scope="module")
 async def engine() -> AsyncIterator[AsyncEngine]:
     assert DATABASE_URL is not None
@@ -121,10 +116,10 @@ async def _queued_generation(factory: async_sessionmaker) -> tuple[UUID, UUID]: 
 
 
 def _pipeline(factory: async_sessionmaker, ai: object, storage: Storage) -> GenerationPipeline:  # type: ignore[type-arg]
-    return GenerationPipeline(factory, ai, Builder(), storage, Events())  # type: ignore[arg-type]
+    return GenerationPipeline(factory, ai, storage, Events())  # type: ignore[arg-type]
 
 
-async def test_interpret_then_build_completes(factory: async_sessionmaker) -> None:  # type: ignore[type-arg]
+async def test_interpret_completes_completes(factory: async_sessionmaker) -> None:  # type: ignore[type-arg]
     generation_id, room_id = await _queued_generation(factory)
     storage = Storage()
 
@@ -135,7 +130,7 @@ async def test_interpret_then_build_completes(factory: async_sessionmaker) -> No
         room = await SqlAlchemyRoomRepository(session).get(room_id)
     assert generation is not None and room is not None
     assert generation.status is GenerationStatus.COMPLETED
-    assert room.model_key in storage.objects
+    assert room.status == "ready"
     assert room.spec == SPEC
 
 
@@ -151,7 +146,7 @@ async def test_unexpected_errors_mark_the_generation_failed(factory: async_sessi
     assert generation.error == UNEXPECTED_FAILURE
 
 
-async def test_text_revision_interpret_then_build(factory: async_sessionmaker) -> None:  # type: ignore[type-arg]
+async def test_text_revision_interpret_completes(factory: async_sessionmaker) -> None:  # type: ignore[type-arg]
     generation_id, room_id = await _queued_generation(factory)
     async with factory() as session:
         rooms = SqlAlchemyRoomRepository(session)

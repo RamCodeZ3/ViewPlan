@@ -18,4 +18,3 @@ class RoomModel(TimestampedModel):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
     room_spec: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    model_key: Mapped[str | None] = mapped_column(String(512), nullable=True)

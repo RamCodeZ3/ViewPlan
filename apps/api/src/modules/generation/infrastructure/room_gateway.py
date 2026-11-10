@@ -22,8 +22,8 @@ class FacadeRoomGateway:
     async def start_generation(self, room_id: UUID) -> None:
         await self._rooms.start_generation(room_id)
 
-    async def complete_generation(self, room_id: UUID, model_key: str) -> None:
-        await self._rooms.complete_generation(room_id, model_key)
+    async def complete_generation(self, room_id: UUID) -> None:
+        await self._rooms.complete_generation(room_id)
 
     async def fail_generation(self, room_id: UUID) -> None:
         await self._rooms.fail_generation(room_id)

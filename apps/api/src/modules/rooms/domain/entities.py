@@ -26,7 +26,6 @@ class Room:
     name: str
     status: RoomStatus
     spec: RoomSpec | None
-    model_key: str | None
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
@@ -38,7 +37,6 @@ class Room:
             name=name,
             status=RoomStatus.DRAFT,
             spec=None,
-            model_key=None,
         )
 
     def replace_spec(self, spec: RoomSpec) -> None:
@@ -47,9 +45,8 @@ class Room:
     def start_generation(self) -> None:
         self.status = RoomStatus.GENERATING
 
-    def complete_generation(self, model_key: str) -> None:
+    def complete_generation(self) -> None:
         self.status = RoomStatus.READY
-        self.model_key = model_key
 
     def fail_generation(self) -> None:
-        self.status = RoomStatus.READY if self.model_key else RoomStatus.FAILED
+        self.status = RoomStatus.READY if self.spec else RoomStatus.FAILED

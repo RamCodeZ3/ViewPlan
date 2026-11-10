@@ -42,9 +42,9 @@ export function CameraViewWindow() {
   const device = devices.find((candidate) => candidate.id === viewWindow.deviceId);
   const entry = device ? catalog.bySlug.get(device.catalogId) : undefined;
   const optics = device && entry ? cameraOptics(device, entry) : null;
-  const modelUrl = room.data?.modelUrl;
+  const spec = room.data?.spec;
 
-  if (viewWindow.mode === "closed" || !device || !entry || !optics || !modelUrl || !geometry) {
+  if (viewWindow.mode === "closed" || !device || !entry || !optics || !spec || !geometry) {
     return null;
   }
 
@@ -77,7 +77,7 @@ export function CameraViewWindow() {
           style={{ aspectRatio: aspect, width: `min(100%, calc(100cqh * ${aspect}))` }}
         >
           <CameraPovCanvas
-            modelUrl={modelUrl}
+            spec={spec}
             optics={optics}
             viewerId={device.id}
             devices={devices}

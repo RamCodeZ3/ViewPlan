@@ -11,6 +11,7 @@ from core.database import Base
 
 configure_mappers()
 assert {"projects", "rooms", "generations"} <= set(Base.metadata.tables), Base.metadata.tables
+assert [job.__name__ for job in worker.WorkerSettings.functions] == ["interpret_generation"]
 """
 
 

@@ -33,7 +33,6 @@ import { ReviewPanel } from "./review-panel";
 const statusTone: Record<GenerationStatus, Tone> = {
   queued: "progress",
   interpreting: "progress",
-  building: "progress",
   awaiting_review: "progress",
   completed: "info",
   failed: "danger",
@@ -75,7 +74,7 @@ export function GenerateScreen({ projectId, roomId }: GenerateScreenProps) {
     current !== undefined &&
     current.imageCount > 0 &&
     current.reviewRequired &&
-    (status === "awaiting_review" || status === "building" || status === "completed");
+    (status === "awaiting_review" || status === "completed");
 
   return (
     <>

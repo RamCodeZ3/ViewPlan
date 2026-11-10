@@ -77,12 +77,13 @@ class StartGeneration:
         )
         await self.tracker.generations.add(generation)
         await self.rooms.start_generation(command.room_id)
+        if not generation.needs_interpretation:
+            generation.complete()
+            await self.rooms.complete_generation(generation.room_id)
         await self.tracker.record(generation)
 
         if generation.needs_interpretation:
             await self.queue.enqueue_interpretation(generation.id)
-        else:
-            await self.queue.enqueue_build(generation.id)
         return generation
 
     async def _store_images(
@@ -118,20 +119,19 @@ class GetGeneration:
 @dataclass(frozen=True, slots=True)
 class ApproveGeneration:
     rooms: RoomGateway
-    queue: JobQueue
     tracker: GenerationTracker
 
     async def execute(self, generation_id: UUID, spec: RoomSpec | None = None) -> Generation:
         generation = await load_generation(self.tracker.generations, generation_id)
         room = await self.rooms.find(generation.room_id)
         if room is None or (room.spec is None and spec is None):
-            raise InvalidGenerationRequest("The room has no spec to build")
+            raise InvalidGenerationRequest("The room has no spec to approve")
 
         generation.approve()
         if spec is not None:
             await self.rooms.replace_spec(generation.room_id, spec)
+        await self.rooms.complete_generation(generation.room_id)
         await self.tracker.record(generation)
-        await self.queue.enqueue_build(generation.id)
         return generation
 
 

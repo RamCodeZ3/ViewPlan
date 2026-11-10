@@ -1,7 +1,7 @@
 [project]
-name = "sim-blender-worker"
+name = "sim-recon-worker"
 version = "0.1.0"
-description = "Generation worker: AI interpretation and headless Blender builds"
+description = "Room interpretation worker"
 requires-python = ">=3.12,<3.13"
 dependencies = ["sim-api", "arq>=0.26,<1"]
 
@@ -23,13 +23,13 @@ src = ["src", "tests"]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["config", "pipeline", "runner", "worker"]
+known-first-party = ["config", "pipeline", "worker"]
 known-third-party = ["core", "shared", "modules", "infrastructure"]
 
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-mypy_path = "src:blender_scripts"
+mypy_path = "src"
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
@@ -40,6 +40,5 @@ ignore_missing_imports = true
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
-pythonpath = ["src", "blender_scripts"]
+pythonpath = ["src"]
 testpaths = ["tests"]
-markers = ["blender: needs a Blender binary (BLENDER_BIN or blender on PATH)"]

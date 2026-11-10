@@ -1,5 +1,5 @@
 {
-  "name": "@sim/blender-worker",
+  "name": "@sim/recon-worker",
   "private": true,
   "scripts": {
     "dev": "cd src && uv run arq worker.WorkerSettings --watch .",

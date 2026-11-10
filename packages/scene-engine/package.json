@@ -20,5 +20,8 @@
     "three": "^0.187.0",
     "typescript": "^5.9.3",
     "vitest": "^4.0.0"
+  },
+  "dependencies": {
+    "@sim/room-geometry": "workspace:*"
   }
 }

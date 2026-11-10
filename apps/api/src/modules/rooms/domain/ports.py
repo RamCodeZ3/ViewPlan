@@ -25,7 +25,3 @@ class ProjectReader(Protocol):
 
 class InstallationSummaryReader(Protocol):
     async def summaries(self, room_ids: Iterable[UUID]) -> dict[UUID, RoomInstallationSummary]: ...
-
-
-class ModelUrlSigner(Protocol):
-    async def presigned_url(self, key: str, expires_in: int = 3600) -> str: ...

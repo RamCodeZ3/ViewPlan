@@ -68,7 +68,7 @@ async def test_room_lifecycle(client: AsyncClient) -> None:
 
     fetched = (await client.get(f"/rooms/{room['id']}")).json()
     assert fetched["spec"] == patched.json()["spec"]
-    assert fetched["modelUrl"] is None
+    assert "modelUrl" not in fetched
 
     listed = (await client.get(f"/projects/{project_id}/rooms")).json()
     assert [r["id"] for r in listed["items"]] == [room["id"]]

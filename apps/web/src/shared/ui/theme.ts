@@ -69,12 +69,11 @@ export const roomStatusTone: Record<RoomStatus, Tone> = {
 };
 
 export type GenerationStatus =
-  "queued" | "interpreting" | "awaiting_review" | "building" | "completed" | "failed";
+  "queued" | "interpreting" | "awaiting_review" | "completed" | "failed";
 
 export const generationSteps = [
   "queued",
   "interpreting",
   "awaiting_review",
-  "building",
   "completed",
 ] as const satisfies readonly GenerationStatus[];

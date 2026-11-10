@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import type { RoomSpec } from "@sim/api-client";
 import { useMemo, useState } from "react";
 
@@ -9,6 +11,11 @@ import { generationCopy } from "../copy";
 import { parseSpec, validateSpec } from "../services/validate-spec";
 import { PlanPreviewSvg } from "./plan-preview-svg";
 import { SpecTables } from "./spec-tables";
+
+const RoomPreview = dynamic(
+  () => import("@/shared/scene/room-preview").then((module) => module.RoomPreview),
+  { ssr: false },
+);
 
 const copy = generationCopy.review;
 
@@ -132,6 +139,7 @@ export function ReviewPanel({
               className="mx-auto max-h-[280px] w-full"
             />
           </div>
+          {errorCount === 0 && <RoomPreview spec={draft} />}
           <figcaption className="text-xs text-text-subtle">{copy.previewCaption}</figcaption>
         </figure>
       </div>

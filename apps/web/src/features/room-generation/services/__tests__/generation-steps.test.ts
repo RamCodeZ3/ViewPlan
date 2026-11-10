@@ -20,11 +20,11 @@ describe("generationSteps", () => {
 
 describe("failedStep", () => {
   it("uses the last running step", () => {
-    expect(failedStep("building", { imageCount: 2 })).toBe("building");
+    expect(failedStep("interpreting", { imageCount: 2 })).toBe("interpreting");
   });
 
   it("guesses from the input when nothing was seen", () => {
     expect(failedStep(null, { imageCount: 2 })).toBe("interpreting");
-    expect(failedStep(null, { imageCount: 0 })).toBe("building");
+    expect(failedStep(null, { imageCount: 0 })).toBe("queued");
   });
 });

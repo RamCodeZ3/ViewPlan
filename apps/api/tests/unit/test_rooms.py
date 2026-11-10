@@ -96,10 +96,9 @@ async def test_generation_lifecycle_updates_status_and_model() -> None:
     assert started.status is RoomStatus.GENERATING
 
     done = await CompleteRoomGeneration(rooms, FakeUnitOfWork()).execute(
-        CompleteRoomGenerationCommand(room_id=room.id, model_key="rooms/x/room.glb")
+        CompleteRoomGenerationCommand(room_id=room.id)
     )
     assert done.status is RoomStatus.READY
-    assert done.model_key == "rooms/x/room.glb"
 
 
 async def test_failed_generation_keeps_previous_model_usable() -> None:
@@ -111,13 +110,15 @@ async def test_failed_generation_keeps_previous_model_usable() -> None:
     first_failure = await FailRoomGeneration(rooms, FakeUnitOfWork()).execute(room.id)
     assert first_failure.status is RoomStatus.FAILED
 
+    await UpdateRoomSpec(rooms, FakeUnitOfWork()).execute(
+        UpdateRoomSpecCommand(room_id=room.id, spec=sample_spec())
+    )
     await CompleteRoomGeneration(rooms, FakeUnitOfWork()).execute(
-        CompleteRoomGenerationCommand(room_id=room.id, model_key="old.glb")
+        CompleteRoomGenerationCommand(room_id=room.id)
     )
     after_retry = await FailRoomGeneration(rooms, FakeUnitOfWork()).execute(room.id)
 
     assert after_retry.status is RoomStatus.READY
-    assert after_retry.model_key == "old.glb"
 
 
 @pytest.mark.parametrize("use_case", [StartRoomGeneration, FailRoomGeneration])

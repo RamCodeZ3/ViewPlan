@@ -4,7 +4,7 @@ import type { StepperStep } from "@/shared/ui";
 
 import { generationCopy } from "../copy";
 
-const ORDER = ["queued", "interpreting", "awaiting_review", "building", "completed"] as const;
+const ORDER = ["queued", "interpreting", "awaiting_review", "completed"] as const;
 
 type Step = (typeof ORDER)[number];
 
@@ -27,5 +27,5 @@ export function failedStep(
   generation: Pick<GenerationResponse, "imageCount">,
 ): Step {
   if (lastActive && lastActive !== "failed" && lastActive !== "completed") return lastActive;
-  return generation.imageCount === 0 ? "building" : "interpreting";
+  return generation.imageCount === 0 ? "queued" : "interpreting";
 }

@@ -6,12 +6,11 @@ from uuid import UUID
 from core.database import SqlAlchemyUnitOfWork
 from modules.generation.application.pipeline import (
     UNEXPECTED_FAILURE,
-    BuildGeneration,
     FailGeneration,
     InterpretGeneration,
 )
 from modules.generation.application.tracking import GenerationTracker
-from modules.generation.domain.ports import AiProvider, ObjectStorage, RoomBuilder
+from modules.generation.domain.ports import AiProvider, ObjectStorage
 from modules.generation.infrastructure.repository import SqlAlchemyGenerationRepository
 from modules.generation.infrastructure.room_gateway import FacadeRoomGateway
 from shared.events import EventPublisher
@@ -32,24 +31,15 @@ class GenerationPipeline:
 
     session_factory: async_sessionmaker[AsyncSession]
     ai: AiProvider
-    builder: RoomBuilder
     storage: ObjectStorage
     events: EventPublisher
 
     async def interpret(self, generation_id: UUID) -> None:
-        if await self._guarded(generation_id, self._interpret, fallback=False):
-            await self.build(generation_id)
-
-    async def build(self, generation_id: UUID) -> None:
-        await self._guarded(generation_id, self._build, fallback=None)
+        await self._guarded(generation_id, self._interpret, fallback=False)
 
     async def _interpret(self, generation_id: UUID, context: _JobContext) -> bool:
         use_case = InterpretGeneration(self.ai, context.rooms, self.storage, context.tracker)
         return await use_case.execute(generation_id)
-
-    async def _build(self, generation_id: UUID, context: _JobContext) -> None:
-        use_case = BuildGeneration(self.builder, context.rooms, self.storage, context.tracker)
-        await use_case.execute(generation_id)
 
     async def _guarded[T](
         self,

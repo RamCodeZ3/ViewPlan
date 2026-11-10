@@ -10,7 +10,6 @@ def to_entity(model: RoomModel) -> Room:
         name=model.name,
         status=RoomStatus(model.status),
         spec=RoomSpec.model_validate(model.room_spec) if model.room_spec is not None else None,
-        model_key=model.model_key,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -21,7 +20,6 @@ def apply_to_model(room: Room, model: RoomModel) -> RoomModel:
     model.name = room.name
     model.status = room.status.value
     model.room_spec = room.spec.model_dump(mode="json") if room.spec is not None else None
-    model.model_key = room.model_key
     return model
 
 

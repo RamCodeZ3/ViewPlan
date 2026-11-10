@@ -21,7 +21,6 @@ class GenerationStatus(StrEnum):
     QUEUED = "queued"
     INTERPRETING = "interpreting"
     AWAITING_REVIEW = "awaiting_review"
-    BUILDING = "building"
     COMPLETED = "completed"
     FAILED = "failed"
 
@@ -107,17 +106,14 @@ class Generation:
             self._transition({GenerationStatus.INTERPRETING}, GenerationStatus.AWAITING_REVIEW)
 
     def approve(self) -> None:
-        self._transition({GenerationStatus.AWAITING_REVIEW}, GenerationStatus.QUEUED)
-
-    def begin_build(self) -> None:
-        self._transition(
-            {GenerationStatus.QUEUED, GenerationStatus.INTERPRETING, GenerationStatus.BUILDING},
-            GenerationStatus.BUILDING,
-        )
-        self.started_at = self.started_at or _now()
+        self._transition({GenerationStatus.AWAITING_REVIEW}, GenerationStatus.COMPLETED)
+        self.finished_at = _now()
 
     def complete(self) -> None:
-        self._transition({GenerationStatus.BUILDING}, GenerationStatus.COMPLETED)
+        self._transition(
+            {GenerationStatus.QUEUED, GenerationStatus.INTERPRETING}, GenerationStatus.COMPLETED
+        )
+        self.started_at = self.started_at or _now()
         self.finished_at = _now()
 
     def fail(self, error: str) -> None:

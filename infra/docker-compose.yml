@@ -59,7 +59,7 @@ services:
     profiles: ["app"]
     build:
       context: ..
-      dockerfile: infra/Dockerfile.worker
+      dockerfile: infra/Dockerfile.recon
     env_file:
       - path: ../.env
         required: false

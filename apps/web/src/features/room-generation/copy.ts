@@ -1,11 +1,10 @@
 export const generationCopy = {
   breadcrumbRoot: "Proyectos",
   title: "Generar sala desde fotos",
-  lead: "La IA propone una especificación de la sala. Revísala y corrígela antes de que Blender construya el modelo 3D.",
+  lead: "La IA propone una especificación de la sala. Revísala y corrígela para ver el modelo 3D.",
   badge: {
     queued: "Generando…",
     interpreting: "Generando…",
-    building: "Generando…",
     awaiting_review: "Esperando tu revisión",
     completed: "Completado",
     failed: "Falló",
@@ -37,7 +36,6 @@ export const generationCopy = {
     queued: { title: "En cola", caption: "Fotos subidas" },
     interpreting: { title: "Interpretando", caption: "IA → RoomSpec" },
     awaiting_review: { title: "En revisión", caption: "Tú confirmas" },
-    building: { title: "Construyendo", caption: "Blender → .glb" },
     completed: { title: "Completado", caption: "Listo en el editor" },
   },
   failedTitle: "La generación falló",

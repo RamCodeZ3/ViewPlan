@@ -138,7 +138,7 @@
           },
           "review": {
             "default": false,
-            "description": "Pause for spec review before building",
+            "description": "Pause for spec review before completing",
             "title": "Review",
             "type": "boolean"
           },
@@ -601,7 +601,6 @@
           "queued",
           "interpreting",
           "awaiting_review",
-          "building",
           "completed",
           "failed"
         ],
@@ -952,17 +951,6 @@
             "title": "Id",
             "type": "string"
           },
-          "modelUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Modelurl"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -997,7 +985,6 @@
           "name",
           "status",
           "spec",
-          "modelUrl",
           "deviceCount",
           "cableLength",
           "createdAt",

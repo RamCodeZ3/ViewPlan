@@ -40,6 +40,7 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
     if (!isFormReady(state) || meters === null) return;
     onSubmit({
       images: state.images,
+      video: state.video ?? undefined,
       referenceDescription: state.referenceDescription.trim(),
       referenceMeters: meters,
       prompt: state.prompt.trim(),
@@ -66,6 +67,32 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
       className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5"
     >
       <PanelTitle>{copy.title}</PanelTitle>
+      <label className="flex flex-col gap-2 text-xs text-text-secondary">
+        Video de la habitación (mp4, mov o webm; hasta 150 MB y 30 s)
+        <input
+          type="file"
+          accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+          disabled={submitting}
+          onChange={(event) => {
+            dispatch({ type: "videoChanged", file: event.target.files?.[0] ?? null });
+            event.target.value = "";
+          }}
+        />
+        {state.video && (
+          <span>
+            {state.video.name}{" "}
+            <button type="button" onClick={() => dispatch({ type: "videoChanged", file: null })}>
+              Quitar video
+            </button>
+          </span>
+        )}
+      </label>
+      <p className="m-0 text-xs text-text-subtle">
+        Recorre la habitación despacio en 20 a 30 s, con la luz encendida. Empieza y termina en la
+        puerta y pasa por las cuatro esquinas. Mantén el teléfono a la altura del pecho, sin girar
+        rápido. Mide con cinta una pared o puerta e indica la medida. Cuando se usa Gemini, los
+        frames seleccionados se envían a Google. También puedes usar fotos.
+      </p>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="mb-2 p-0 text-xs font-semibold text-text-secondary">
           {copy.photos(state.images.length)}

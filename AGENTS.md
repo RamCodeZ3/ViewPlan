@@ -1136,3 +1136,21 @@ A task is complete only when all of these hold:
 - Never skip a phase gate. Finish and verify each phase before starting the next.
 - Prefer small PRs that each leave the repo in a working state.
 - When in doubt between flexibility and simplicity, choose simplicity. This is an MVP.
+
+## Metric reconstruction — implemented video contract
+
+The approved metric reconstruction plan supersedes the older generation descriptions above.
+Room geometry is built in the browser by `packages/room-geometry`; there is no build job.
+`POST /rooms/{roomId}/generations` accepts optional multipart `video` (mp4/mov/webm,
+`MAX_VIDEO_BYTES`, default 150 MiB), alongside or instead of photos. Media input requires both
+reference fields and cannot be combined with `spec`. Videos are stored at
+`generations/{id}/video.mp4`. The `frames` queue runs extraction in `apps/recon-worker`:
+ffprobe validates duration (default 30 s), ffmpeg limits resolution to 1080p and samples at
+2 fps, numpy filters by Laplacian variance, and evenly spread sharp frames are stored at
+`generations/{id}/frames/{n}.jpg`. Fewer than eight sharp frames fails with a readable error.
+Photos retain the existing interpretation flow. Frames sent to Gemini leave for Google,
+as disclosed in the upload form. Video limits, sharpness threshold and frame count are
+configured through the documented environment settings.
+Generation statuses additionally include `extracting`, `reconstructing` and `labeling`.
+The generation table now includes `video_key`, `frame_keys`, `profile`, `method`,
+`fallback_reason` and `quality` for the reconstruction pipeline.

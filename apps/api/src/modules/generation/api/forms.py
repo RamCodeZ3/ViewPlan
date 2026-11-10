@@ -75,3 +75,17 @@ def read_spec(
             for item in error.errors()[:10]
         )
         raise InvalidRoomSpec(details) from error
+
+
+async def read_video(
+    video: Annotated[UploadFile | None, File(description="Room video, at most 30 seconds")] = None,
+) -> ImageInput | None:
+    if video is None:
+        return None
+    limit = get_settings().max_video_bytes
+    data = await video.read(limit + 1)
+    if not data:
+        raise InvalidUpload("The video is empty")
+    if len(data) > limit:
+        raise InvalidUpload(f"The video exceeds {limit // (1024 * 1024)} MB")
+    return ImageInput(data, video.content_type or "")

@@ -32,6 +32,9 @@ import { ReviewPanel } from "./review-panel";
 
 const statusTone: Record<GenerationStatus, Tone> = {
   queued: "progress",
+  extracting: "progress",
+  reconstructing: "progress",
+  labeling: "progress",
   interpreting: "progress",
   awaiting_review: "progress",
   completed: "info",

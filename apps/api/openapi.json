@@ -153,6 +153,19 @@
             ],
             "description": "A RoomSpec JSON document to build without the AI step",
             "title": "Spec"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Room video, at most 30 seconds",
+            "title": "Video"
           }
         },
         "title": "Body_start_generation_api_v1_rooms__room_id__generations_post",
@@ -599,6 +612,9 @@
       "GenerationStatus": {
         "enum": [
           "queued",
+          "extracting",
+          "reconstructing",
+          "labeling",
           "interpreting",
           "awaiting_review",
           "completed",

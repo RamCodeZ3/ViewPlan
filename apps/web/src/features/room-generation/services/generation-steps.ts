@@ -26,6 +26,9 @@ export function failedStep(
   lastActive: GenerationStatus | null,
   generation: Pick<GenerationResponse, "imageCount">,
 ): Step {
-  if (lastActive && lastActive !== "failed" && lastActive !== "completed") return lastActive;
+  if (lastActive && lastActive !== "failed" && lastActive !== "completed")
+    return ["extracting", "reconstructing", "labeling"].includes(lastActive)
+      ? "interpreting"
+      : (lastActive as Step);
   return generation.imageCount === 0 ? "queued" : "interpreting";
 }

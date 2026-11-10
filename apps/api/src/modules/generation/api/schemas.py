@@ -47,7 +47,7 @@ class GenerationResponse(ApiModel):
             prompt=generation.prompt,
             kind=generation.kind,
             intent=generation.intent,
-            image_count=len(generation.image_keys),
+            image_count=len(generation.frame_keys or generation.image_keys),
             reference=(
                 ReferenceMeasureResponse(description=reference.description, meters=reference.meters)
                 if reference

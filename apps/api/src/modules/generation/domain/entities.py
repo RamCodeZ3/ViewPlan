@@ -19,6 +19,9 @@ class RoomIntent(StrEnum):
 
 class GenerationStatus(StrEnum):
     QUEUED = "queued"
+    EXTRACTING = "extracting"
+    RECONSTRUCTING = "reconstructing"
+    LABELING = "labeling"
     INTERPRETING = "interpreting"
     AWAITING_REVIEW = "awaiting_review"
     COMPLETED = "completed"
@@ -54,6 +57,12 @@ class Generation:
     image_keys: list[str]
     reference: ReferenceMeasure | None
     review_required: bool
+    video_key: str | None = None
+    frame_keys: list[str] = field(default_factory=list)
+    profile: str | None = None
+    method: str | None = None
+    fallback_reason: str | None = None
+    quality: dict[str, object] | None = None
     kind: GenerationKind = GenerationKind.INITIAL
     intent: str | None = None
     error: str | None = None
@@ -88,7 +97,10 @@ class Generation:
 
     @property
     def needs_interpretation(self) -> bool:
-        return bool(self.image_keys) or self.kind is GenerationKind.REVISION
+        return (
+            bool(self.video_key or self.frame_keys or self.image_keys)
+            or self.kind is GenerationKind.REVISION
+        )
 
     def _transition(self, allowed: set[GenerationStatus], target: GenerationStatus) -> None:
         if self.status not in allowed:
@@ -97,7 +109,13 @@ class Generation:
 
     def begin_interpretation(self) -> None:
         self._transition(
-            {GenerationStatus.QUEUED, GenerationStatus.INTERPRETING}, GenerationStatus.INTERPRETING
+            {
+                GenerationStatus.QUEUED,
+                GenerationStatus.EXTRACTING,
+                GenerationStatus.RECONSTRUCTING,
+                GenerationStatus.INTERPRETING,
+            },
+            GenerationStatus.INTERPRETING,
         )
         self.started_at = self.started_at or _now()
 

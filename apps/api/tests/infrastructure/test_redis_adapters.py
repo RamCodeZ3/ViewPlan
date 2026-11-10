@@ -29,7 +29,7 @@ async def test_jobs_are_enqueued(redis_url: str) -> None:
 
     pool = await create_pool(redis_settings(redis_url))
     try:
-        jobs = await pool.queued_jobs()
+        jobs = await pool.queued_jobs(queue_name="frames")
     finally:
         await pool.aclose()
     assert [(job.function, job.args) for job in jobs] == [(INTERPRET_JOB, (str(generation_id),))]

@@ -38,7 +38,12 @@ class InterpretGeneration:
 
     async def execute(self, generation_id: UUID) -> bool:
         generation = await load_generation(self.tracker.generations, generation_id)
-        resumable = {GenerationStatus.QUEUED, GenerationStatus.INTERPRETING}
+        resumable = {
+            GenerationStatus.QUEUED,
+            GenerationStatus.EXTRACTING,
+            GenerationStatus.RECONSTRUCTING,
+            GenerationStatus.INTERPRETING,
+        }
         if not generation.needs_interpretation or generation.status not in resumable:
             return False
 
@@ -62,7 +67,7 @@ class InterpretGeneration:
     async def _interpret(self, generation: Generation) -> RoomSpec:
         images = [
             ImageInput(data=await self.storage.get(key), content_type=content_type_of(key))
-            for key in generation.image_keys
+            for key in (generation.frame_keys or generation.image_keys)
         ]
         if generation.kind is GenerationKind.REVISION:
             room = await self.rooms.find(generation.room_id)

@@ -349,7 +349,7 @@ Whether a device is a camera is decided in the selection hook from catalog data,
 
 ---
 
-## 5. Screen 2 — Generate room from photos
+## 5. Screen 2 — Generate room from video or photos
 
 Route (new): `app/projects/[projectId]/rooms/[roomId]/generate/page.tsx`.
 Feature: `room-generation`. Mockup: `mockups/generacion.png`.
@@ -360,6 +360,15 @@ Title `Generar sala desde fotos` (Space Grotesk 28), lead
 Top-bar badge reflects the generation status (tones in 5.2).
 
 ### 5.1 Input panel (`Entrada`)
+
+Video input accepts mp4/mov/webm, at most 150 MiB and 30 seconds. Photos remain an
+alternative and may accompany a video. Show the selected filename and a removal action.
+Capture guide: walk slowly for 20–30 seconds with lights on, start and finish at the door,
+visit all four corners, hold the phone at chest height and avoid fast turns. Ask for a tape
+measurement of a wall or door. Disclose that selected frames go to Google when Gemini is used.
+The reference fields are required for both photos and video. Show extraction progress using
+`extracting`; `reconstructing` and `labeling` are also supported statuses.
+
 
 Form posted as `multipart/form-data` to `POST /rooms/{roomId}/generations`.
 

@@ -320,3 +320,49 @@ async def test_assistant_message_length_contract(client: AsyncClient, message: s
     data = {} if message is None else {"message": message}
     response = await client.post(f"/rooms/{uuid4()}/assistant/messages", data=data)
     assert response.status_code == 422
+
+
+async def test_video_upload(client: AsyncClient, services: Services, ai_enabled: None) -> None:
+    room_id = await _room(client)
+    response = await client.post(
+        f"/rooms/{room_id}/generations",
+        files={"video": ("room.mov", b"video", "video/quicktime")},
+        data={"referenceDescription": "door", "referenceMeters": "0.9"},
+    )
+    assert response.status_code == 202, response.text
+    generation_id = UUID(response.json()["generationId"])
+    assert services.storage.objects[f"generations/{generation_id}/video.mp4"] == (
+        b"video",
+        "video/quicktime",
+    )
+    assert services.queue.interpretations == [generation_id]
+
+
+@pytest.mark.parametrize("content_type", ["video/mp4", "video/webm", "video/quicktime"])
+async def test_video_needs_reference(
+    client: AsyncClient, ai_enabled: None, content_type: str
+) -> None:
+    room_id = await _room(client)
+    response = await client.post(
+        f"/rooms/{room_id}/generations", files={"video": ("room", b"data", content_type)}
+    )
+    assert response.status_code == 422
+
+
+async def test_video_size_type_and_spec_conflict(
+    client: AsyncClient, ai_enabled: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    room_id = await _room(client)
+    monkeypatch.setattr(config.get_settings(), "max_video_bytes", 4)
+    for payload, content_type, data in [
+        (b"12345", "video/mp4", {}),
+        (b"", "video/mp4", {}),
+        (b"123", "video/avi", {"referenceDescription": "door", "referenceMeters": "1"}),
+        (b"123", "video/mp4", {"spec": sample_spec().model_dump_json()}),
+    ]:
+        response = await client.post(
+            f"/rooms/{room_id}/generations",
+            files={"video": ("room", payload, content_type)},
+            data=data,
+        )
+        assert response.status_code == 422, response.text

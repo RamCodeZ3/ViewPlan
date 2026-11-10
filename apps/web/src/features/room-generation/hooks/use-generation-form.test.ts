@@ -60,3 +60,15 @@ describe("isFormReady", () => {
     expect(referenceMetersValue(text)).toBe(expected);
   });
 });
+
+it("accepts a video as an alternative to photos", () => {
+  const video = new File(["video"], "room.mp4", { type: "video/mp4" });
+  const state = formReducer(initialFormState, { type: "videoChanged", file: video });
+  expect(isFormReady({ ...state, referenceDescription: "door", referenceMeters: "1" })).toBe(true);
+  expect(
+    formReducer(state, {
+      type: "videoChanged",
+      file: new File(["x"], "bad.avi", { type: "video/avi" }),
+    }).rejected,
+  ).toEqual(["bad.avi"]);
+});

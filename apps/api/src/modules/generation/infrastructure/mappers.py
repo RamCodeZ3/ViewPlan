@@ -20,6 +20,12 @@ def to_entity(model: GenerationModel) -> Generation:
         intent=model.intent,
         image_keys=list(model.image_keys),
         reference=_reference_from(model.reference),
+        video_key=model.video_key,
+        frame_keys=model.frame_keys,
+        profile=model.profile,
+        method=model.method,
+        fallback_reason=model.fallback_reason,
+        quality=model.quality,
         review_required=model.review_required,
         error=model.error,
         started_at=model.started_at,
@@ -30,6 +36,12 @@ def to_entity(model: GenerationModel) -> Generation:
 
 
 def apply_to_model(generation: Generation, model: GenerationModel) -> GenerationModel:
+    model.video_key = generation.video_key
+    model.frame_keys = generation.frame_keys
+    model.profile = generation.profile
+    model.method = generation.method
+    model.fallback_reason = generation.fallback_reason
+    model.quality = generation.quality
     model.room_id = generation.room_id
     model.status = generation.status.value
     model.kind = generation.kind.value

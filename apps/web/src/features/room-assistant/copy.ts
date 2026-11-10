@@ -21,6 +21,9 @@ export const assistantCopy = {
   } satisfies Record<Exclude<RoomIntent, "other">, string>,
   progress: {
     queued: "En cola…",
+    extracting: "Extrayendo frames…",
+    reconstructing: "Reconstruyendo…",
+    labeling: "Identificando objetos…",
     interpreting: "La IA está revisando la sala…",
     awaiting_review: "Esperando revisión…",
     completed: "Listo",

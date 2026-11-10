@@ -1,9 +1,12 @@
 export const generationCopy = {
   breadcrumbRoot: "Proyectos",
-  title: "Generar sala desde fotos",
+  title: "Generar sala desde video o fotos",
   lead: "La IA propone una especificación de la sala. Revísala y corrígela para ver el modelo 3D.",
   badge: {
     queued: "Generando…",
+    extracting: "Extrayendo frames…",
+    reconstructing: "Reconstruyendo…",
+    labeling: "Identificando objetos…",
     interpreting: "Generando…",
     awaiting_review: "Esperando tu revisión",
     completed: "Completado",

@@ -46,11 +46,17 @@ async def interpret_generation(ctx: Context, generation_id: str) -> None:
     await pipeline.interpret(UUID(generation_id))
 
 
+async def frames_generation(ctx: Context, generation_id: str) -> None:
+    pipeline: GenerationPipeline = ctx["pipeline"]
+    await pipeline.frames(UUID(generation_id), get_worker_settings())
+
+
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [interpret_generation]
+    functions: ClassVar[list[Any]] = [interpret_generation, frames_generation]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings: ClassVar[RedisSettings] = redis_settings(get_worker_settings().redis_url)
+    queue_name = "frames"
     max_jobs = 1
     job_timeout = get_worker_settings().job_timeout_seconds
     max_tries = 3

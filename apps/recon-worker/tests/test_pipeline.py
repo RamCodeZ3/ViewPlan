@@ -25,7 +25,12 @@ from modules.rooms.domain.entities import Room
 from modules.rooms.domain.room_spec import RoomSpec
 from modules.rooms.infrastructure.repository import SqlAlchemyRoomRepository
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from pipeline import GenerationPipeline
 
@@ -171,3 +176,65 @@ async def test_text_revision_interpret_completes(factory: async_sessionmaker) ->
     assert revised.status is GenerationStatus.COMPLETED
     assert revised.kind is GenerationKind.REVISION
     assert revised.intent == "update"
+
+
+async def test_frames_feed_interpretation(
+    factory: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from config import WorkerSettings
+
+    generation_id, _ = await _queued_generation(factory)
+    storage = Storage()
+    async with factory() as session:
+        repository = SqlAlchemyGenerationRepository(session)
+        generation = await repository.get(generation_id)
+        assert generation is not None
+        generation.video_key = f"generations/{generation_id}/video.mp4"
+        storage.objects[generation.video_key] = b"video"
+        generation.image_keys = []
+        await repository.save(generation)
+        await session.commit()
+
+    async def extract(data: bytes, settings: WorkerSettings) -> list[bytes]:
+        assert data == b"video"
+        return [b"frame"] * 8
+
+    monkeypatch.setattr("pipeline.extract_frames", extract)
+    await _pipeline(factory, StaticAi(), storage).frames(generation_id, WorkerSettings())
+    async with factory() as session:
+        result = await SqlAlchemyGenerationRepository(session).get(generation_id)
+    assert result is not None
+    assert result.status is GenerationStatus.COMPLETED
+    assert len(result.frame_keys) == 8
+    assert all(storage.objects[key] == b"frame" for key in result.frame_keys)
+
+
+async def test_frames_failure_is_readable(
+    factory: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from config import WorkerSettings
+    from frames import FrameExtractionFailed
+
+    generation_id, _ = await _queued_generation(factory)
+    storage = Storage()
+    async with factory() as session:
+        repository = SqlAlchemyGenerationRepository(session)
+        generation = await repository.get(generation_id)
+        assert generation is not None
+        generation.video_key = "video"
+        storage.objects["video"] = b"video"
+        await repository.save(generation)
+        await session.commit()
+
+    async def extract(data: bytes, settings: WorkerSettings) -> list[bytes]:
+        raise FrameExtractionFailed("Fewer than 8 sharp frames remain")
+
+    monkeypatch.setattr("pipeline.extract_frames", extract)
+    pipeline = _pipeline(factory, ExplodingAi(), storage)
+    await pipeline.frames(generation_id, WorkerSettings())
+    await pipeline.frames(generation_id, WorkerSettings())
+    async with factory() as session:
+        result = await SqlAlchemyGenerationRepository(session).get(generation_id)
+    assert result is not None
+    assert result.status is GenerationStatus.FAILED
+    assert result.error == "Fewer than 8 sharp frames remain"

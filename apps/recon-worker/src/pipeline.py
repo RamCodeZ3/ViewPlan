@@ -10,11 +10,17 @@ from modules.generation.application.pipeline import (
     InterpretGeneration,
 )
 from modules.generation.application.tracking import GenerationTracker
+from modules.generation.application.use_cases import load_generation
+from modules.generation.domain.entities import GenerationStatus
 from modules.generation.domain.ports import AiProvider, ObjectStorage
+from modules.generation.domain.storage_keys import frame_key
 from modules.generation.infrastructure.repository import SqlAlchemyGenerationRepository
 from modules.generation.infrastructure.room_gateway import FacadeRoomGateway
 from shared.events import EventPublisher
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from config import WorkerSettings
+from frames import FrameExtractionFailed, extract_frames
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +39,39 @@ class GenerationPipeline:
     ai: AiProvider
     storage: ObjectStorage
     events: EventPublisher
+
+    async def frames(self, generation_id: UUID, settings: WorkerSettings) -> None:
+        async def prepare(generation_id: UUID, context: _JobContext) -> bool:
+            generation = await load_generation(context.tracker.generations, generation_id)
+            if generation.status not in {
+                GenerationStatus.QUEUED,
+                GenerationStatus.EXTRACTING,
+                GenerationStatus.INTERPRETING,
+            }:
+                return False
+            if generation.video_key and not generation.frame_keys:
+                generation.status = GenerationStatus.EXTRACTING
+                await context.tracker.record(generation)
+                try:
+                    frames = await extract_frames(
+                        await self.storage.get(generation.video_key), settings
+                    )
+                except FrameExtractionFailed as error:
+                    await FailGeneration(context.rooms, context.tracker).execute(
+                        generation_id, str(error)
+                    )
+                    return False
+                keys = []
+                for index, frame in enumerate(frames):
+                    key = frame_key(generation_id, index)
+                    await self.storage.put(key, frame, "image/jpeg")
+                    keys.append(key)
+                generation.frame_keys = keys
+                await context.tracker.record(generation)
+            return True
+
+        if await self._guarded(generation_id, prepare, fallback=False):
+            await self.interpret(generation_id)
 
     async def interpret(self, generation_id: UUID) -> None:
         await self._guarded(generation_id, self._interpret, fallback=False)

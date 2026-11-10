@@ -14,6 +14,7 @@ export const ACCEPTED_IMAGES = [
 
 export interface GenerationFormState {
   images: File[];
+  video: File | null;
   referenceDescription: string;
   referenceMeters: string;
   prompt: string;
@@ -22,6 +23,7 @@ export interface GenerationFormState {
 }
 
 type Action =
+  | { type: "videoChanged"; file: File | null }
   | { type: "imagesAdded"; files: File[] }
   | { type: "imageRemoved"; index: number }
   | {
@@ -33,6 +35,7 @@ type Action =
 
 export const initialFormState: GenerationFormState = {
   images: [],
+  video: null,
   referenceDescription: "",
   referenceMeters: "",
   prompt: "",
@@ -45,6 +48,16 @@ const isImage = (file: File) =>
 
 export function formReducer(state: GenerationFormState, action: Action): GenerationFormState {
   switch (action.type) {
+    case "videoChanged": {
+      const file = action.file;
+      if (
+        file &&
+        (!["video/mp4", "video/quicktime", "video/webm"].includes(file.type) ||
+          file.size > 150 * 1024 * 1024)
+      )
+        return { ...state, rejected: [file.name] };
+      return { ...state, video: file, rejected: [] };
+    }
     case "imagesAdded": {
       const accepted = action.files.filter((file) => isImage(file) && file.size <= MAX_IMAGE_BYTES);
       const rejected = action.files
@@ -74,7 +87,7 @@ export function referenceMetersValue(text: string): number | null {
 
 export function isFormReady(state: GenerationFormState): boolean {
   return (
-    state.images.length > 0 &&
+    (state.images.length > 0 || state.video !== null) &&
     state.referenceDescription.trim().length > 0 &&
     referenceMetersValue(state.referenceMeters) !== null
   );

@@ -23,3 +23,11 @@ def image_key(room_id: UUID, generation_id: UUID, index: int, content_type: str)
 
 def content_type_of(key: str) -> str:
     return _CONTENT_TYPE_BY_EXTENSION.get(key.rsplit(".", 1)[-1], "application/octet-stream")
+
+
+def video_key(generation_id: UUID) -> str:
+    return f"generations/{generation_id}/video.mp4"
+
+
+def frame_key(generation_id: UUID, index: int) -> str:
+    return f"generations/{generation_id}/frames/{index}.jpg"

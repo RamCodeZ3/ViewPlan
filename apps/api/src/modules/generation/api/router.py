@@ -25,7 +25,7 @@ from .dependencies import (
     get_start_generation,
     get_watch_generation,
 )
-from .forms import read_images, read_reference, read_spec
+from .forms import read_images, read_reference, read_spec, read_video
 from .schemas import ApproveGenerationRequest, GenerationAccepted, GenerationResponse
 
 room_generations_router = APIRouter(prefix="/rooms/{room_id}/generations", tags=["generation"])
@@ -36,6 +36,7 @@ router = APIRouter(prefix="/generations", tags=["generation"])
 async def start_generation(
     room_id: UUID,
     images: Annotated[list[ImageInput], Depends(read_images)],
+    video: Annotated[ImageInput | None, Depends(read_video)],
     reference: Annotated[ReferenceMeasure | None, Depends(read_reference)],
     spec: Annotated[RoomSpec | None, Depends(read_spec)],
     use_case: Annotated[StartGeneration, Depends(get_start_generation)],
@@ -47,6 +48,7 @@ async def start_generation(
             room_id=room_id,
             prompt=prompt,
             images=images,
+            video=video,
             reference=reference,
             review_required=review,
             spec=spec,

@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     gemini_timeout_seconds: float = Field(default=120, gt=0)
     gemini_enforce_schema: bool = True
 
+    max_video_bytes: int = Field(default=150 * 1024 * 1024, ge=1)
+    video_max_seconds: float = Field(default=30, gt=0)
+    video_sample_fps: float = Field(default=2, gt=0)
+    video_blur_threshold: float = Field(default=100, ge=0)
+    video_frame_count: int = Field(default=12, ge=8)
+    video_timeout_seconds: float = Field(default=180, gt=0)
+
     max_images_per_generation: int = Field(default=8, ge=1)
     max_image_bytes: int = Field(default=10 * 1024 * 1024, ge=1)
     presigned_url_ttl_seconds: int = Field(default=3600, ge=60)

@@ -320,6 +320,11 @@ export interface components {
        * @description A RoomSpec JSON document to build without the AI step
        */
       spec?: string | null;
+      /**
+       * Video
+       * @description Room video, at most 30 seconds
+       */
+      video?: string | null;
     };
     /** Cable */
     Cable: {
@@ -466,7 +471,14 @@ export interface components {
      * @enum {string}
      */
     GenerationStatus:
-      "queued" | "interpreting" | "awaiting_review" | "completed" | "failed";
+      | "queued"
+      | "extracting"
+      | "reconstructing"
+      | "labeling"
+      | "interpreting"
+      | "awaiting_review"
+      | "completed"
+      | "failed";
     /** HealthResponse */
     HealthResponse: {
       /** Status */

@@ -1,4 +1,3 @@
-import json
 from collections.abc import AsyncIterator
 from typing import Annotated
 from uuid import UUID
@@ -28,7 +27,12 @@ from .dependencies import (
     get_watch_generation,
 )
 from .forms import read_images, read_reference, read_spec, read_video
-from .schemas import ApproveGenerationRequest, GenerationAccepted, GenerationResponse
+from .schemas import (
+    ApproveGenerationRequest,
+    GenerationAccepted,
+    GenerationEvent,
+    GenerationResponse,
+)
 
 room_generations_router = APIRouter(prefix="/rooms/{room_id}/generations", tags=["generation"])
 router = APIRouter(prefix="/generations", tags=["generation"])
@@ -105,7 +109,8 @@ async def stream_generation_events(
             if event is None:
                 yield ": keep-alive\n\n"
             else:
-                yield f"event: status\ndata: {json.dumps(event)}\n\n"
+                payload = GenerationEvent.model_validate(event).model_dump_json()
+                yield f"event: status\ndata: {payload}\n\n"
 
     return StreamingResponse(
         stream(),

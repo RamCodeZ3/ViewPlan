@@ -232,6 +232,14 @@ async def test_events_stream_ends_on_terminal_state(
         data={"spec": json.dumps(load_fixture("valid/rectangular-room.json"))},
     )
     generation_id = UUID(accepted.json()["generationId"])
+    async with get_session_factory()() as session:
+        repository = SqlAlchemyGenerationRepository(session)
+        generation = await repository.get(generation_id)
+        assert generation is not None
+        generation.method = "ai_estimate"
+        generation.fallback_reason = "scale_mismatch"
+        await repository.save(generation)
+        await session.commit()
     response = await client.get(f"/generations/{generation_id}/events")
 
     assert response.headers["content-type"].startswith("text/event-stream")
@@ -241,6 +249,8 @@ async def test_events_stream_ends_on_terminal_state(
         if line.startswith("data: ")
     ]
     assert [event["status"] for event in events] == ["completed"]
+    assert events[0]["method"] == "ai_estimate"
+    assert events[0]["fallbackReason"] == "scale_mismatch"
 
 
 async def test_events_for_unknown_generation(client: AsyncClient) -> None:

@@ -75,3 +75,13 @@ class AssistantReply(ApiModel):
     intent: RoomIntent
     generation_id: UUID | None
     status: GenerationStatus | None
+
+
+class GenerationEvent(ApiModel):
+    generation_id: UUID
+    room_id: UUID
+    status: GenerationStatus
+    error: str | None
+    updated_at: datetime
+    method: str | None = None
+    fallback_reason: str | None = None

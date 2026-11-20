@@ -64,9 +64,11 @@ class Storage:
 class Events:
     def __init__(self) -> None:
         self.statuses: list[object] = []
+        self.payloads: list[dict[str, object]] = []
 
     async def publish(self, channel: str, payload: dict[str, object]) -> None:
         self.statuses.append(payload["status"])
+        self.payloads.append(payload)
 
 
 class ExplodingAi:
@@ -266,7 +268,8 @@ async def test_capable_worker_routes_then_unconfigured_reconstructor_uses_gemini
 
     generation_id, _ = await _queued_generation(factory)
     queue = Queue(["cpu", "cuda"])
-    pipeline = GenerationPipeline(factory, StaticAi(), Storage(), Events(), queue)
+    events = Events()
+    pipeline = GenerationPipeline(factory, StaticAi(), Storage(), events, queue)
     await pipeline.frames(generation_id, WorkerSettings())
     assert queue.jobs == [(generation_id, "cuda")]
     async with factory() as session:
@@ -283,6 +286,8 @@ async def test_capable_worker_routes_then_unconfigured_reconstructor_uses_gemini
     assert result.profile == "cuda"
     assert result.method == "ai_estimate"
     assert result.fallback_reason == "reconstruction_failed"
+    assert events.payloads[-1]["fallbackReason"] == "reconstruction_failed"
+    assert events.payloads[-1]["method"] == "ai_estimate"
 
 
 async def test_no_capable_worker_uses_gemini(factory: async_sessionmaker[AsyncSession]) -> None:
@@ -290,7 +295,8 @@ async def test_no_capable_worker_uses_gemini(factory: async_sessionmaker[AsyncSe
 
     generation_id, _ = await _queued_generation(factory)
     queue = Queue([])
-    pipeline = GenerationPipeline(factory, StaticAi(), Storage(), Events(), queue)
+    events = Events()
+    pipeline = GenerationPipeline(factory, StaticAi(), Storage(), events, queue)
     await pipeline.frames(generation_id, WorkerSettings())
     assert queue.jobs == []
     async with factory() as session:
@@ -300,6 +306,8 @@ async def test_no_capable_worker_uses_gemini(factory: async_sessionmaker[AsyncSe
     assert result.profile == "none"
     assert result.method == "ai_estimate"
     assert result.fallback_reason == "no_capable_worker"
+    assert events.payloads[-1]["fallbackReason"] == "no_capable_worker"
+    assert events.payloads[-1]["method"] == "ai_estimate"
 
 
 async def test_worker_disappearing_during_extraction_falls_back(
@@ -401,6 +409,8 @@ async def test_metric_reconstruction_persists_review_and_cloud(
     assert result.method == "metric"
     assert result.fallback_reason == ("low_confidence" if low_confidence else None)
     assert events.statuses == ["labeling", "awaiting_review"]
+    assert events.payloads[-1]["method"] == "metric"
+    assert events.payloads[-1]["fallbackReason"] == result.fallback_reason
     assert result.quality and result.quality["cloudStored"] is True
     assert room.spec and room.spec.dimensions.height == pytest.approx(2.7, abs=0.1)
     assert storage.objects[f"generations/{generation_id}/cloud.glb"][:4] == b"glTF"
@@ -425,3 +435,64 @@ class BoxNamer:
         self, frames: list[ImageInput], boxes: list[MeasuredBox], categories: list[str]
     ) -> list[str]:
         return ["chair"] * len(boxes)
+
+
+@pytest.mark.parametrize("reason", ["layout_incomplete", "scale_mismatch", "labeler_unavailable"])
+async def test_metric_fallbacks(
+    factory: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch, reason: str
+) -> None:
+    import numpy as np
+
+    from layout import Layout
+
+    generation_id, _ = await _queued_generation(factory)
+    async with factory() as session:
+        repository = SqlAlchemyGenerationRepository(session)
+        generation = await repository.get(generation_id)
+        assert generation is not None
+        generation.begin_reconstruction()
+        generation.profile = "cpu"
+        generation.reference = ReferenceMeasure("wall", 10 if reason == "scale_mismatch" else 5)
+        generation.image_keys = ["img/00.jpg"] * 6
+        await repository.save(generation)
+        await session.commit()
+
+    layout = Layout(
+        [] if reason == "layout_incomplete" else SPEC.walls,
+        [],
+        2.7,
+        np.eye(4),
+        np.zeros((20, 3)),
+        reason != "layout_incomplete",
+    )
+    monkeypatch.setattr("metric.detect_layout", lambda *args: layout)
+
+    class RecordingAi(StaticAi):
+        prompt = ""
+
+        async def interpret_room(
+            self, images: list[ImageInput], prompt: str, reference: ReferenceMeasure
+        ) -> RoomSpec:
+            self.prompt = prompt
+            return SPEC
+
+    ai = RecordingAi()
+    events = Events()
+    pipeline = GenerationPipeline(
+        factory,
+        ai,
+        Storage(),
+        events,
+        reconstructor=BoxReconstructor(),
+        labelers=Labelers(gemini=BoxNamer()),
+    )
+    await pipeline.reconstruct(generation_id)
+    async with factory() as session:
+        result = await SqlAlchemyGenerationRepository(session).get(generation_id)
+    assert result is not None
+    method = "metric" if reason == "labeler_unavailable" else "ai_estimate"
+    assert (result.method, result.fallback_reason) == (method, reason)
+    assert events.payloads[-1]["method"] == method
+    assert events.payloads[-1]["fallbackReason"] == reason
+    if reason == "layout_incomplete":
+        assert "2.7 meters" in ai.prompt

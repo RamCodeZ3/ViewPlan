@@ -1,5 +1,6 @@
 import json
 import struct
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -101,3 +102,8 @@ def test_concave_room_falls_back_instead_of_publishing_partial_walls() -> None:
     layout = detect_layout(np.concatenate((points, first, second)))
     assert layout.floor_found and layout.height == pytest.approx(2.7, abs=0.05)
     assert not layout.complete
+
+
+def test_missing_reference_dimension_falls_back_to_gemini() -> None:
+    layout = replace(detect_layout(box_points()), openings=[])
+    assert check_reference(layout, ReferenceMeasure("window", 1)).fallback == "scale_mismatch"

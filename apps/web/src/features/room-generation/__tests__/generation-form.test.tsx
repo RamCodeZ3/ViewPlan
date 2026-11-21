@@ -80,6 +80,26 @@ describe("GenerationForm", () => {
     expect(screen.getByText("recorrido.mp4")).toBeInTheDocument();
   });
 
+  it("moves a video picked as a photo to the video field", async () => {
+    const { photoInput } = renderForm();
+    const video = new File(["v"], "VID_0001.mp4", { type: "video/mp4" });
+    await userEvent.upload(photoInput, video, { applyAccept: false });
+
+    expect(screen.getByText("VID_0001.mp4")).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent("El video dura 48 s");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("explains why a photo is rejected", async () => {
+    const { photoInput } = renderForm();
+    const notes = new File(["x"], "notas.txt", { type: "text/plain" });
+    await userEvent.upload(photoInput, notes, { applyAccept: false });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "No se agregaron notas.txt: usa fotos JPEG, PNG, WebP o HEIC de hasta 10 MB, como máximo 8.",
+    );
+  });
+
   it("explains why a RoomSpec file is rejected", async () => {
     const { onSubmit } = renderForm();
     const broken = { ...rectangular, openings: [{ ...rectangular.openings[0], wall: "w9" }] };

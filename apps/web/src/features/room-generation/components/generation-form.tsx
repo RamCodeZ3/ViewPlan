@@ -13,6 +13,7 @@ import {
   MAX_VIDEO_SECONDS,
   referenceMetersValue,
   useGenerationForm,
+  videoContentType,
   type VideoIssue,
 } from "../hooks/use-generation-form";
 import type { StartGenerationArgs } from "../services/generation-api";
@@ -51,6 +52,13 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
     void readVideoDuration(file).then((seconds) => {
       if (seconds !== null) dispatch({ type: "videoDurationRead", file, seconds });
     });
+  };
+
+  // A video picked from the photo grid goes to the video field instead of being rejected.
+  const addPhotos = (files: File[]) => {
+    const video = files.find((file) => videoContentType(file) !== null);
+    if (video) selectVideo(video);
+    dispatch({ type: "imagesAdded", files: files.filter((file) => file !== video) });
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -128,14 +136,16 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
         <PhotoGrid
           images={state.images}
           disabled={submitting || state.images.length >= MAX_IMAGES}
-          onAdd={(files) => dispatch({ type: "imagesAdded", files })}
+          onAdd={addPhotos}
           onRemove={(index) => dispatch({ type: "imageRemoved", index })}
         />
         <p className="m-0 text-xs text-text-subtle">
           {copy.photosHint} {copy.photosLimit(MAX_IMAGES)}
         </p>
         {state.rejected.length > 0 && (
-          <p className="m-0 text-xs text-danger-text">{state.rejected.join(", ")}</p>
+          <p role="alert" className="m-0 text-xs text-danger-text">
+            {copy.photosRejected(state.rejected.join(", "))}
+          </p>
         )}
       </fieldset>
       <fieldset className="m-0 flex flex-col gap-2.5 rounded-md border border-warn-border bg-warn-bg p-3.5">

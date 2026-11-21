@@ -37,7 +37,8 @@ export const generationCopy = {
     removePhoto: (name: string) => `Quitar ${name}`,
     photosHint: "JPEG, PNG, WebP o HEIC. Fotos desde las esquinas dan mejor resultado.",
     photosLimit: (max: number) => `Máximo ${max} fotos por generación.`,
-    photoTooLarge: (name: string) => `${name} pesa más de 10 MB.`,
+    photosRejected: (names: string) =>
+      `No se agregaron ${names}: usa fotos JPEG, PNG, WebP o HEIC de hasta 10 MB, como máximo 8.`,
     reference: "Medida de referencia · obligatoria",
     referenceWhat: "Qué mediste",
     referenceWhatPlaceholder: "Ej. ancho de la puerta principal",

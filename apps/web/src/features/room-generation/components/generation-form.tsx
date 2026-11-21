@@ -8,15 +8,27 @@ import { Alert, Button, Checkbox, PanelTitle, TextField } from "@/shared/ui";
 import { generationCopy } from "../copy";
 import {
   isFormReady,
+  isSpreadVideo,
   MAX_IMAGES,
+  MAX_VIDEO_SECONDS,
   referenceMetersValue,
   useGenerationForm,
+  videoContentType,
+  type VideoIssue,
 } from "../hooks/use-generation-form";
 import type { StartGenerationArgs } from "../services/generation-api";
 import { parseSpec, validateSpec } from "../services/validate-spec";
+import { readVideoDuration } from "../services/video-duration";
 import { PhotoGrid } from "./photo-grid";
 
 const copy = generationCopy.input;
+
+function videoIssueText(issue: VideoIssue): string {
+  if (issue.reason === "size") return copy.videoIssue.size(issue.name, issue.sizeMb);
+  if (issue.reason === "duration")
+    return copy.videoIssue.duration(issue.name, issue.seconds ?? MAX_VIDEO_SECONDS);
+  return copy.videoIssue.format(issue.name);
+}
 
 export interface GenerationFormProps {
   hasGeneration: boolean;
@@ -34,12 +46,28 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
       ? copy.referenceMetersError
       : undefined;
 
+  const selectVideo = (file: File | null) => {
+    dispatch({ type: "videoChanged", file });
+    if (!file) return;
+    void readVideoDuration(file).then((seconds) => {
+      if (seconds !== null) dispatch({ type: "videoDurationRead", file, seconds });
+    });
+  };
+
+  // A video picked from the photo grid goes to the video field instead of being rejected.
+  const addPhotos = (files: File[]) => {
+    const video = files.find((file) => videoContentType(file) !== null);
+    if (video) selectVideo(video);
+    dispatch({ type: "imagesAdded", files: files.filter((file) => file !== video) });
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const meters = referenceMetersValue(state.referenceMeters);
     if (!isFormReady(state) || meters === null) return;
     onSubmit({
       images: state.images,
+      video: state.video ?? undefined,
       referenceDescription: state.referenceDescription.trim(),
       referenceMeters: meters,
       prompt: state.prompt.trim(),
@@ -66,6 +94,41 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
       className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5"
     >
       <PanelTitle>{copy.title}</PanelTitle>
+      <label className="flex flex-col gap-2 text-xs text-text-secondary">
+        {copy.video}
+        <input
+          type="file"
+          accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+          disabled={submitting}
+          onChange={(event) => {
+            selectVideo(event.target.files?.[0] ?? null);
+            event.target.value = "";
+          }}
+        />
+        {state.videoIssue && (
+          <span role="alert" className="text-danger-text">
+            {videoIssueText(state.videoIssue)}
+          </span>
+        )}
+        {state.video && (
+          <span>
+            {state.video.name}{" "}
+            <button type="button" onClick={() => dispatch({ type: "videoChanged", file: null })}>
+              {copy.removeVideo}
+            </button>
+          </span>
+        )}
+        {isSpreadVideo(state) && (
+          <span role="status" className="text-warn-text">
+            {copy.videoSpread(state.videoSeconds ?? 0)}
+          </span>
+        )}
+      </label>
+      <ul className="m-0 list-disc pl-4 text-xs text-text-subtle">
+        {copy.captureGuide.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="mb-2 p-0 text-xs font-semibold text-text-secondary">
           {copy.photos(state.images.length)}
@@ -73,14 +136,16 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
         <PhotoGrid
           images={state.images}
           disabled={submitting || state.images.length >= MAX_IMAGES}
-          onAdd={(files) => dispatch({ type: "imagesAdded", files })}
+          onAdd={addPhotos}
           onRemove={(index) => dispatch({ type: "imageRemoved", index })}
         />
         <p className="m-0 text-xs text-text-subtle">
           {copy.photosHint} {copy.photosLimit(MAX_IMAGES)}
         </p>
         {state.rejected.length > 0 && (
-          <p className="m-0 text-xs text-danger-text">{state.rejected.join(", ")}</p>
+          <p role="alert" className="m-0 text-xs text-danger-text">
+            {copy.photosRejected(state.rejected.join(", "))}
+          </p>
         )}
       </fieldset>
       <fieldset className="m-0 flex flex-col gap-2.5 rounded-md border border-warn-border bg-warn-bg p-3.5">

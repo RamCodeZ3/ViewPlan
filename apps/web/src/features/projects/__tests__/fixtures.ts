@@ -24,7 +24,6 @@ export const readyRoom: RoomResponse = {
       { id: "w4", start: [0, 4], end: [0, 0], thickness: 0.15 },
     ],
   },
-  modelUrl: "http://storage/r1.glb",
   deviceCount: 2,
   cableLength: 15.24,
   createdAt: "2026-11-01T10:00:00Z",
@@ -37,7 +36,6 @@ export const failedRoom: RoomResponse = {
   name: "Recepción",
   status: "failed",
   spec: null,
-  modelUrl: null,
   deviceCount: 0,
   cableLength: 0,
 };

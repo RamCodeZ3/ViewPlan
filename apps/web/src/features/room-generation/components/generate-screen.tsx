@@ -27,13 +27,16 @@ import {
   type StartGenerationArgs,
 } from "../services/generation-api";
 import { failedStep, generationSteps } from "../services/generation-steps";
+import { startErrorDetail } from "../services/start-error";
 import { GenerationForm } from "./generation-form";
 import { ReviewPanel } from "./review-panel";
 
 const statusTone: Record<GenerationStatus, Tone> = {
   queued: "progress",
+  extracting: "progress",
+  reconstructing: "progress",
+  labeling: "progress",
   interpreting: "progress",
-  building: "progress",
   awaiting_review: "progress",
   completed: "info",
   failed: "danger",
@@ -75,7 +78,7 @@ export function GenerateScreen({ projectId, roomId }: GenerateScreenProps) {
     current !== undefined &&
     current.imageCount > 0 &&
     current.reviewRequired &&
-    (status === "awaiting_review" || status === "building" || status === "completed");
+    (status === "awaiting_review" || status === "completed");
 
   return (
     <>
@@ -106,14 +109,18 @@ export function GenerateScreen({ projectId, roomId }: GenerateScreenProps) {
               submitting={starting.isLoading}
               onSubmit={(args) => void submit(args)}
             />
-            {starting.isError && <Alert tone="danger" title={copy.startFailed} />}
+            {starting.isError && <StartFailedAlert error={starting.error} />}
           </div>
           {current && status && (
             <div className="flex min-w-0 flex-[2_1_560px] flex-col gap-5">
               <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5">
                 <Stepper
                   steps={generationSteps(current)}
-                  current={status === "failed" ? failedStep(lastActive, current) : status}
+                  current={
+                    status === "completed"
+                      ? status
+                      : failedStep(status === "failed" ? lastActive : status, current)
+                  }
                   failedAt={status === "failed" ? failedStep(lastActive, current) : undefined}
                 />
                 {status === "failed" && (
@@ -145,6 +152,10 @@ export function GenerateScreen({ projectId, roomId }: GenerateScreenProps) {
                 <ReviewPanel
                   key={`${current.id}-${room.data.updatedAt}`}
                   original={room.data.spec as RoomSpec}
+                  method={current.method}
+                  fallbackReason={current.fallbackReason}
+                  quality={current.quality}
+                  cloudUrl={current.cloudUrl}
                   readOnly={status !== "awaiting_review"}
                   approving={approving.isLoading}
                   approveFailed={approving.isError}
@@ -161,5 +172,15 @@ export function GenerateScreen({ projectId, roomId }: GenerateScreenProps) {
         </div>
       </main>
     </>
+  );
+}
+
+function StartFailedAlert({ error }: { error: unknown }) {
+  const detail = startErrorDetail(error);
+  return (
+    <Alert tone="danger" title={copy.startFailed}>
+      {detail?.kind === "unreachable" && copy.startFailedUnreachable}
+      {detail?.kind === "api" && detail.message}
+    </Alert>
   );
 }

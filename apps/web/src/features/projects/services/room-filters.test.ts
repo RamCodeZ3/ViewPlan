@@ -9,7 +9,6 @@ const room = (id: string, status: RoomStatus): RoomResponse => ({
   name: id,
   status,
   spec: null,
-  modelUrl: null,
   deviceCount: 0,
   cableLength: 0,
   createdAt: "2026-11-01T00:00:00Z",

@@ -126,9 +126,10 @@ class GeminiRoomInterpreter:
         )
 
     async def _ask(self, model: str, conversation: list[types.Content]) -> str:
+        contents: list[types.ContentUnion] = [item for item in conversation]
         try:
             response = await self._client.aio.models.generate_content(
-                model=model, contents=conversation, config=self._config
+                model=model, contents=contents, config=self._config
             )
         except errors.ClientError as error:
             if _is_credential_error(error):

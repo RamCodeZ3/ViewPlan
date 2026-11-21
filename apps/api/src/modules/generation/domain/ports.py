@@ -1,11 +1,12 @@
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
 from modules.rooms.domain.room_spec import RoomSpec
 
+from .detections import FrameDetections, MeasuredBox
 from .entities import Generation, ImageInput, ReferenceMeasure, RoomIntent
+from .reconstruction import Reconstruction
 
 
 class IntentClassifier(Protocol):
@@ -23,10 +24,6 @@ class AiProvider(Protocol):
         prompt: str,
         reference: ReferenceMeasure,
     ) -> RoomSpec: ...
-
-
-class RoomBuilder(Protocol):
-    async def build(self, spec: RoomSpec, output: Path) -> None: ...
 
 
 class ObjectStorage(Protocol):
@@ -64,7 +61,7 @@ class RoomGateway(Protocol):
 
     async def start_generation(self, room_id: UUID) -> None: ...
 
-    async def complete_generation(self, room_id: UUID, model_key: str) -> None: ...
+    async def complete_generation(self, room_id: UUID) -> None: ...
 
     async def fail_generation(self, room_id: UUID) -> None: ...
 
@@ -72,4 +69,24 @@ class RoomGateway(Protocol):
 class JobQueue(Protocol):
     async def enqueue_interpretation(self, generation_id: UUID) -> None: ...
 
-    async def enqueue_build(self, generation_id: UUID) -> None: ...
+
+class ReconstructionQueue(Protocol):
+    async def active_profiles(self) -> list[str]: ...
+
+    async def enqueue_reconstruction(self, generation_id: UUID, profile: str) -> None: ...
+
+
+class SceneReconstructor(Protocol):
+    async def reconstruct(self, frames: list[ImageInput]) -> Reconstruction: ...
+
+
+class ObjectLabeler(Protocol):
+    async def label(
+        self, frames: list[ImageInput], categories: list[str]
+    ) -> list[FrameDetections]: ...
+
+
+class MeasuredBoxLabeler(Protocol):
+    async def name_boxes(
+        self, frames: list[ImageInput], boxes: list[MeasuredBox], categories: list[str]
+    ) -> list[str]: ...

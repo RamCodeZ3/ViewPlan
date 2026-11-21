@@ -1,0 +1,76 @@
+[project]
+name = "sim-recon-worker"
+version = "0.1.0"
+description = "Room interpretation worker"
+requires-python = ">=3.12,<3.13"
+dependencies = ["sim-api", "arq>=0.26,<1", "numpy>=2,<3", "pillow>=11,<13"]
+
+[project.optional-dependencies]
+# torchvision and torchaudio come from the same index as torch so map-anything gets matching builds.
+cpu = ["torch>=2.5,<3", "torchvision", "torchaudio"]
+cuda = ["torch>=2.5,<3", "torchvision", "torchaudio"]
+
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+package = false
+
+[tool.uv.sources]
+sim-api = { workspace = true }
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cuda", extra = "cuda" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cuda", extra = "cuda" },
+]
+torchaudio = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cuda", extra = "cuda" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "mypy>=1.13", "ruff>=0.7"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["config", "frames", "pipeline", "profile", "routing", "worker"]
+known-third-party = ["core", "shared", "modules", "infrastructure"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["arq", "arq.*", "aioboto3", "aioboto3.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[[tool.mypy.overrides]]
+module = ["mapanything.*", "torch", "torch.*", "sam3.*", "instantlearn.*"]
+ignore_missing_imports = true

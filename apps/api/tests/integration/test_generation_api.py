@@ -7,11 +7,11 @@ from httpx import AsyncClient
 
 from core import config
 from core.database import SqlAlchemyUnitOfWork, get_session_factory
-from modules.generation.application.pipeline import BuildGeneration, InterpretGeneration
+from modules.generation.application.pipeline import InterpretGeneration
 from modules.generation.application.tracking import GenerationTracker
 from modules.generation.infrastructure.repository import SqlAlchemyGenerationRepository
 from modules.generation.infrastructure.room_gateway import FacadeRoomGateway
-from tests.fakes import FakeAiProvider, FakeRoomBuilder
+from tests.fakes import FakeAiProvider
 from tests.integration.conftest import Services
 from tests.specs import load_fixture, sample_spec
 
@@ -53,13 +53,9 @@ async def _run_pipeline(generation_id: UUID, services: Services) -> None:
             SqlAlchemyGenerationRepository(session), SqlAlchemyUnitOfWork(session), services.events
         )
         rooms = FacadeRoomGateway(session)
-        should_build = await InterpretGeneration(
+        await InterpretGeneration(
             FakeAiProvider(sample_spec()), rooms, services.storage, tracker
         ).execute(generation_id)
-        if should_build:
-            await BuildGeneration(FakeRoomBuilder(), rooms, services.storage, tracker).execute(
-                generation_id
-            )
 
 
 async def test_image_generation_end_to_end(
@@ -82,10 +78,15 @@ async def test_image_generation_end_to_end(
     generation = (await client.get(f"/generations/{generation_id}")).json()
     assert generation["status"] == "completed"
     assert generation["imageCount"] == 1
+    assert generation["method"] == "ai_estimate"
+    assert generation["profile"] == "none"
+    assert generation["fallbackReason"] is None
+    assert generation["quality"] is None
+    assert generation["cloudUrl"] is None
     assert generation["reference"] == {"description": "door", "meters": 0.9}
     room = (await client.get(f"/rooms/{room_id}")).json()
     assert room["status"] == "ready"
-    assert room["modelUrl"].startswith("https://storage.test/rooms/")
+    assert "modelUrl" not in room
     assert room["spec"]["walls"][0]["id"] == "w1"
 
 
@@ -107,8 +108,8 @@ async def test_review_flow_waits_for_approval(
     edited = load_fixture("valid/minimal-triangle.json")
     assert (await client.patch(f"/rooms/{room_id}/spec", json=edited)).status_code == 200
     approved = await client.post(f"/generations/{generation_id}/approve")
-    assert approved.json()["status"] == "queued"
-    assert services.queue.builds == [generation_id]
+    assert approved.json()["status"] == "completed"
+    assert (await client.get(f"/rooms/{room_id}")).json()["status"] == "ready"
 
     again = await client.post(f"/generations/{generation_id}/approve")
     assert again.status_code == 409
@@ -131,7 +132,7 @@ async def test_approve_accepts_an_edited_spec(
     approved = await client.post(f"/generations/{generation_id}/approve", json={"spec": edited})
 
     assert approved.status_code == 200, approved.text
-    assert approved.json()["status"] == "queued"
+    assert approved.json()["status"] == "completed"
     room = (await client.get(f"/rooms/{room_id}")).json()
     assert [wall["id"] for wall in room["spec"]["walls"]] == [w["id"] for w in edited["walls"]]
 
@@ -182,7 +183,8 @@ async def test_spec_generation_enqueues_build(client: AsyncClient, services: Ser
     )
 
     assert accepted.status_code == 202, accepted.text
-    assert services.queue.builds == [UUID(accepted.json()["generationId"])]
+    assert accepted.json()["status"] == "completed"
+    assert (await client.get(f"/rooms/{room_id}")).json()["status"] == "ready"
 
 
 @pytest.mark.parametrize(
@@ -231,13 +233,13 @@ async def test_events_stream_ends_on_terminal_state(
     )
     generation_id = UUID(accepted.json()["generationId"])
     async with get_session_factory()() as session:
-        tracker = GenerationTracker(
-            SqlAlchemyGenerationRepository(session), SqlAlchemyUnitOfWork(session), services.events
-        )
-        await BuildGeneration(
-            FakeRoomBuilder(), FacadeRoomGateway(session), services.storage, tracker
-        ).execute(generation_id)
-
+        repository = SqlAlchemyGenerationRepository(session)
+        generation = await repository.get(generation_id)
+        assert generation is not None
+        generation.method = "ai_estimate"
+        generation.fallback_reason = "scale_mismatch"
+        await repository.save(generation)
+        await session.commit()
     response = await client.get(f"/generations/{generation_id}/events")
 
     assert response.headers["content-type"].startswith("text/event-stream")
@@ -247,6 +249,8 @@ async def test_events_stream_ends_on_terminal_state(
         if line.startswith("data: ")
     ]
     assert [event["status"] for event in events] == ["completed"]
+    assert events[0]["method"] == "ai_estimate"
+    assert events[0]["fallbackReason"] == "scale_mismatch"
 
 
 async def test_events_for_unknown_generation(client: AsyncClient) -> None:
@@ -331,3 +335,49 @@ async def test_assistant_message_length_contract(client: AsyncClient, message: s
     data = {} if message is None else {"message": message}
     response = await client.post(f"/rooms/{uuid4()}/assistant/messages", data=data)
     assert response.status_code == 422
+
+
+async def test_video_upload(client: AsyncClient, services: Services, ai_enabled: None) -> None:
+    room_id = await _room(client)
+    response = await client.post(
+        f"/rooms/{room_id}/generations",
+        files={"video": ("room.mov", b"video", "video/quicktime")},
+        data={"referenceDescription": "door", "referenceMeters": "0.9"},
+    )
+    assert response.status_code == 202, response.text
+    generation_id = UUID(response.json()["generationId"])
+    assert services.storage.objects[f"generations/{generation_id}/video.mp4"] == (
+        b"video",
+        "video/quicktime",
+    )
+    assert services.queue.interpretations == [generation_id]
+
+
+@pytest.mark.parametrize("content_type", ["video/mp4", "video/webm", "video/quicktime"])
+async def test_video_needs_reference(
+    client: AsyncClient, ai_enabled: None, content_type: str
+) -> None:
+    room_id = await _room(client)
+    response = await client.post(
+        f"/rooms/{room_id}/generations", files={"video": ("room", b"data", content_type)}
+    )
+    assert response.status_code == 422
+
+
+async def test_video_size_type_and_spec_conflict(
+    client: AsyncClient, ai_enabled: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    room_id = await _room(client)
+    monkeypatch.setattr(config.get_settings(), "max_video_bytes", 4)
+    for payload, content_type, data in [
+        (b"12345", "video/mp4", {}),
+        (b"", "video/mp4", {}),
+        (b"123", "video/avi", {"referenceDescription": "door", "referenceMeters": "1"}),
+        (b"123", "video/mp4", {"spec": sample_spec().model_dump_json()}),
+    ]:
+        response = await client.post(
+            f"/rooms/{room_id}/generations",
+            files={"video": ("room", payload, content_type)},
+            data=data,
+        )
+        assert response.status_code == 422, response.text

@@ -54,7 +54,6 @@ export const projectsCopy = {
         badge: "Esperando tu revisión",
         body: "Revisa la especificación para construir el modelo.",
       },
-      building: { badge: "Construyendo", body: "Blender está generando el modelo 3D." },
     },
     failed: "La generación falló. Revisa las fotos o el spec y vuelve a intentar.",
     retry: "Reintentar",

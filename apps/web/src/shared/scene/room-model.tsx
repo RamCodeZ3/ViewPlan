@@ -1,10 +1,11 @@
 "use client";
 
-import { useGLTF } from "@react-three/drei";
+import { buildRoom, type RoomSpecLike } from "@sim/room-geometry";
 import { useFrame } from "@react-three/fiber";
 import { isSeenFromBehind, type MountSurface } from "@sim/scene-engine";
 import { useEffect, useMemo, useRef } from "react";
 import {
+  DoubleSide,
   EdgesGeometry,
   LineBasicMaterial,
   LineSegments,
@@ -15,12 +16,14 @@ import {
 
 import { sceneColors } from "@/shared/ui/theme";
 
-export const DRACO_DECODER_PATH = "/draco/";
-
 const materials = {
   floor: new MeshStandardMaterial({ color: sceneColors.floor, roughness: 0.95 }),
   wall: new MeshStandardMaterial({ color: sceneColors.wallInner, roughness: 0.9 }),
-  ceiling: new MeshStandardMaterial({ color: sceneColors.wallInner, roughness: 0.9 }),
+  ceiling: new MeshStandardMaterial({
+    color: sceneColors.wallInner,
+    roughness: 0.9,
+    side: DoubleSide,
+  }),
   object: new MeshStandardMaterial({ color: sceneColors.furniture, roughness: 0.8 }),
 };
 
@@ -45,11 +48,21 @@ export function surfaceIdOf(object: Object3D): string | null {
   return null;
 }
 
-function styleRoom(root: Object3D) {
+const cloudWall = new MeshStandardMaterial({
+  color: sceneColors.wallInner,
+  roughness: 0.9,
+  transparent: true,
+  opacity: 0.45,
+  depthWrite: false,
+});
+
+function styleRoom(root: Object3D, showCloud: boolean) {
   root.traverse((child) => {
     if (!(child instanceof Mesh)) return;
     const tag = surfaceTag(child);
-    child.material = materials[tag];
+    const original = Array.isArray(child.material) ? child.material : [child.material];
+    original.forEach((material) => material.dispose());
+    child.material = tag === "wall" && showCloud ? cloudWall : materials[tag];
     child.castShadow = false;
     child.receiveShadow = false;
     if (tag === "wall" || tag === "object") {
@@ -75,19 +88,32 @@ function showFacingSurfaces(
 }
 
 export interface RoomModelProps {
-  url: string;
+  spec: RoomSpecLike;
   /** Hides walls and ceiling seen from behind so the overview camera sees inside. */
   surfaces?: readonly MountSurface[];
   onLoaded?: () => void;
+  showCloud?: boolean;
 }
 
-export function RoomModel({ url, surfaces, onLoaded }: RoomModelProps) {
-  const { scene } = useGLTF(url, DRACO_DECODER_PATH);
+export function RoomModel({ spec, surfaces, onLoaded, showCloud = false }: RoomModelProps) {
   const room = useMemo(() => {
-    const clone = scene.clone(true);
-    styleRoom(clone);
-    return clone;
-  }, [scene]);
+    const built = buildRoom(spec);
+    styleRoom(built, showCloud);
+    return built;
+  }, [spec, showCloud]);
+
+  useEffect(
+    () => () => {
+      room.traverse((child) => {
+        if (child instanceof LineSegments) child.geometry.dispose();
+      });
+      // Display materials are shared by all room views.
+      room.traverse((child) => {
+        if (child instanceof Mesh) child.geometry.dispose();
+      });
+    },
+    [room],
+  );
 
   const occluders = useRef<Occluder[]>([]);
 

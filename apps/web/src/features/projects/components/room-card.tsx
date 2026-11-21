@@ -94,7 +94,7 @@ function Details({
             <div className="h-full w-2/3 rounded-pill bg-warn motion-safe:animate-pulse-soft" />
           </div>
           <p className="m-0 text-sm text-text-muted">
-            {copy.step[activeStep(generation) ?? "building"].body}
+            {copy.step[activeStep(generation) ?? "queued"].body}
           </p>
         </div>
       );

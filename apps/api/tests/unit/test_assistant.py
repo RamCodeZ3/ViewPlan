@@ -72,7 +72,6 @@ async def test_revision_is_persisted_and_enqueued(intent: RoomIntent, with_image
     assert generation.needs_interpretation
     assert not generation.review_required
     assert h.queue.interpretations == [generation.id]
-    assert h.queue.builds == []
     assert len(h.storage.objects) == len(images)
     assert h.uow.commits == 1
     assert h.rooms.statuses[h.room_id] == "generating"

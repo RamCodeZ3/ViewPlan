@@ -23,7 +23,8 @@
     "react-dom": "^19.3.1",
     "react-redux": "^9.3.1",
     "three": "^0.187.0",
-    "three-stdlib": "^2.35.6"
+    "three-stdlib": "^2.35.6",
+    "@sim/room-geometry": "workspace:*"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",

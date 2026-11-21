@@ -42,6 +42,8 @@ export const sceneColors = {
   waypoint: 0xffc27d,
 } as const;
 
+export const scenePointSize = { cloud: 0.025 } as const;
+
 export const sceneOpacity = {
   floorGrid: 0.06,
   frustumFill: 0.16,
@@ -69,12 +71,11 @@ export const roomStatusTone: Record<RoomStatus, Tone> = {
 };
 
 export type GenerationStatus =
-  "queued" | "interpreting" | "awaiting_review" | "building" | "completed" | "failed";
+  "queued" | "interpreting" | "awaiting_review" | "completed" | "failed";
 
 export const generationSteps = [
   "queued",
   "interpreting",
   "awaiting_review",
-  "building",
   "completed",
 ] as const satisfies readonly GenerationStatus[];

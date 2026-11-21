@@ -68,3 +68,7 @@ asyncio_default_test_loop_scope = "session"
 pythonpath = ["src"]
 testpaths = ["tests"]
 markers = ["integration: needs Docker (Postgres via testcontainers)"]
+
+[[tool.mypy.overrides]]
+module = ["mapanything.*", "torch", "torch.*", "sam3.*", "instantlearn.*"]
+ignore_missing_imports = true

@@ -38,6 +38,7 @@ export function inFrustum(probe: CameraProbe, point: Vec3): boolean {
 }
 
 function crossesWall(from: Vec3, to: Vec3, wall: WallOccluder): boolean {
+  if (wall.parts) return wall.parts.some((box) => crossesBox(from, to, box));
   const [ax, az] = [from[0], from[2]];
   const [bx, bz] = [to[0], to[2]];
   const [cx, cz] = wall.start;
@@ -76,7 +77,7 @@ function crossesBox(from: Vec3, to: Vec3, box: BoxOccluder): boolean {
 export function isOccluded(from: Vec3, to: Vec3, occluders: RoomOccluders): boolean {
   return (
     occluders.walls.some((wall) => crossesWall(from, to, wall)) ||
-    occluders.boxes.some((box) => crossesBox(from, to, box))
+    (occluders.solids ?? occluders.boxes).some((box) => crossesBox(from, to, box))
   );
 }
 

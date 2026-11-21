@@ -8,6 +8,7 @@ import {
   type MountSurface,
   type Placement,
   type RoomOccluders,
+  type RoomSpecLike,
   type Vec2,
   type Vec3,
   type WalkArea,
@@ -58,7 +59,7 @@ export interface DogScene {
 }
 
 export interface EditorCanvasProps {
-  modelUrl: string;
+  spec: RoomSpecLike;
   /** Room faces only. */
   surfaces: readonly MountSurface[];
   /** Room faces plus enclosure faces, where devices can be mounted. */
@@ -170,7 +171,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
         maxDistance={60}
       />
       <Suspense fallback={null}>
-        <RoomModel url={props.modelUrl} surfaces={props.surfaces} onLoaded={props.onLoaded} />
+        <RoomModel spec={props.spec} surfaces={props.surfaces} onLoaded={props.onLoaded} />
       </Suspense>
       <FloorGrid bounds={bounds} />
       {props.coverage && <CoverageOverlay coverage={props.coverage} />}

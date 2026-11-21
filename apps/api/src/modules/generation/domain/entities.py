@@ -19,9 +19,11 @@ class RoomIntent(StrEnum):
 
 class GenerationStatus(StrEnum):
     QUEUED = "queued"
+    EXTRACTING = "extracting"
+    RECONSTRUCTING = "reconstructing"
+    LABELING = "labeling"
     INTERPRETING = "interpreting"
     AWAITING_REVIEW = "awaiting_review"
-    BUILDING = "building"
     COMPLETED = "completed"
     FAILED = "failed"
 
@@ -55,6 +57,12 @@ class Generation:
     image_keys: list[str]
     reference: ReferenceMeasure | None
     review_required: bool
+    video_key: str | None = None
+    frame_keys: list[str] = field(default_factory=list)
+    profile: str | None = None
+    method: str | None = None
+    fallback_reason: str | None = None
+    quality: dict[str, object] | None = None
     kind: GenerationKind = GenerationKind.INITIAL
     intent: str | None = None
     error: str | None = None
@@ -89,16 +97,47 @@ class Generation:
 
     @property
     def needs_interpretation(self) -> bool:
-        return bool(self.image_keys) or self.kind is GenerationKind.REVISION
+        return (
+            bool(self.video_key or self.frame_keys or self.image_keys)
+            or self.kind is GenerationKind.REVISION
+        )
 
     def _transition(self, allowed: set[GenerationStatus], target: GenerationStatus) -> None:
         if self.status not in allowed:
             raise InvalidGenerationTransition(self.id, self.status, target)
         self.status = target
 
+    def begin_extraction(self) -> None:
+        self._transition(
+            {GenerationStatus.QUEUED, GenerationStatus.EXTRACTING}, GenerationStatus.EXTRACTING
+        )
+        self.started_at = self.started_at or _now()
+
+    def begin_reconstruction(self) -> None:
+        self._transition(
+            {GenerationStatus.QUEUED, GenerationStatus.EXTRACTING, GenerationStatus.RECONSTRUCTING},
+            GenerationStatus.RECONSTRUCTING,
+        )
+        self.started_at = self.started_at or _now()
+
+    def begin_labeling(self) -> None:
+        self._transition(
+            {GenerationStatus.RECONSTRUCTING, GenerationStatus.LABELING}, GenerationStatus.LABELING
+        )
+
+    def finish_labeling(self) -> None:
+        self._transition({GenerationStatus.LABELING}, GenerationStatus.AWAITING_REVIEW)
+
     def begin_interpretation(self) -> None:
         self._transition(
-            {GenerationStatus.QUEUED, GenerationStatus.INTERPRETING}, GenerationStatus.INTERPRETING
+            {
+                GenerationStatus.QUEUED,
+                GenerationStatus.EXTRACTING,
+                GenerationStatus.RECONSTRUCTING,
+                GenerationStatus.LABELING,
+                GenerationStatus.INTERPRETING,
+            },
+            GenerationStatus.INTERPRETING,
         )
         self.started_at = self.started_at or _now()
 
@@ -107,17 +146,14 @@ class Generation:
             self._transition({GenerationStatus.INTERPRETING}, GenerationStatus.AWAITING_REVIEW)
 
     def approve(self) -> None:
-        self._transition({GenerationStatus.AWAITING_REVIEW}, GenerationStatus.QUEUED)
-
-    def begin_build(self) -> None:
-        self._transition(
-            {GenerationStatus.QUEUED, GenerationStatus.INTERPRETING, GenerationStatus.BUILDING},
-            GenerationStatus.BUILDING,
-        )
-        self.started_at = self.started_at or _now()
+        self._transition({GenerationStatus.AWAITING_REVIEW}, GenerationStatus.COMPLETED)
+        self.finished_at = _now()
 
     def complete(self) -> None:
-        self._transition({GenerationStatus.BUILDING}, GenerationStatus.COMPLETED)
+        self._transition(
+            {GenerationStatus.QUEUED, GenerationStatus.INTERPRETING}, GenerationStatus.COMPLETED
+        )
+        self.started_at = self.started_at or _now()
         self.finished_at = _now()
 
     def fail(self, error: str) -> None:

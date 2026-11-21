@@ -7,28 +7,20 @@ const steps: StepperStep[] = [
   { id: "queued", title: "En cola", caption: "Fotos subidas" },
   { id: "interpreting", title: "Interpretando", caption: "IA → RoomSpec" },
   { id: "awaiting_review", title: "En revisión", caption: "Tú confirmas" },
-  { id: "building", title: "Construyendo", caption: "Blender → .glb" },
   { id: "completed", title: "Completado", caption: "Listo en el editor" },
 ];
 
 describe("stepStates", () => {
   it("marks steps before current as done", () => {
-    expect(stepStates(steps, "awaiting_review")).toEqual([
-      "done",
-      "done",
-      "current",
-      "pending",
-      "pending",
-    ]);
+    expect(stepStates(steps, "awaiting_review")).toEqual(["done", "done", "current", "pending"]);
   });
 
   it("marks every step done when completed", () => {
-    expect(stepStates(steps, "completed")).toEqual(["done", "done", "done", "done", "done"]);
+    expect(stepStates(steps, "completed")).toEqual(["done", "done", "done", "done"]);
   });
 
   it("marks the failed step", () => {
-    expect(stepStates(steps, "building", "building")).toEqual([
-      "done",
+    expect(stepStates(steps, "awaiting_review", "awaiting_review")).toEqual([
       "done",
       "done",
       "failed",
@@ -40,7 +32,7 @@ describe("stepStates", () => {
     const withoutReview = steps.map((step) =>
       step.id === "awaiting_review" ? { ...step, skipped: true } : step,
     );
-    expect(stepStates(withoutReview, "building")[2]).toBe("skipped");
+    expect(stepStates(withoutReview, "completed")[2]).toBe("skipped");
   });
 });
 
@@ -56,7 +48,7 @@ describe("Stepper", () => {
     const withoutReview = steps.map((step) =>
       step.id === "awaiting_review" ? { ...step, skipped: true } : step,
     );
-    render(<Stepper steps={withoutReview} current="building" failedAt="building" />);
+    render(<Stepper steps={withoutReview} current="interpreting" failedAt="interpreting" />);
     expect(screen.getByText("Omitido")).toBeInTheDocument();
     expect(screen.getByText("Falló")).toBeInTheDocument();
   });

@@ -1,13 +1,11 @@
-import asyncio
 from collections.abc import AsyncIterator, Callable, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
-from pathlib import Path
 from uuid import UUID
 
 from modules.catalog.domain.entities import CatalogItem, CatalogItemType
 from modules.generation.domain.entities import Generation, ImageInput, ReferenceMeasure, RoomIntent
-from modules.generation.domain.errors import InterpretationFailed, RoomBuildFailed
+from modules.generation.domain.errors import InterpretationFailed
 from modules.generation.domain.ports import RoomSnapshot
 from modules.installations.domain.entities import Installation
 from modules.installations.domain.errors import StaleInstallation
@@ -115,7 +113,6 @@ class FakeRoomRepository:
 class FakeRoomGateway:
     specs: dict[UUID, RoomSpec | None] = field(default_factory=dict)
     statuses: dict[UUID, str] = field(default_factory=dict)
-    model_keys: dict[UUID, str] = field(default_factory=dict)
 
     def add_room(self, room_id: UUID, spec: RoomSpec | None = None) -> None:
         self.specs[room_id] = spec
@@ -132,9 +129,8 @@ class FakeRoomGateway:
     async def start_generation(self, room_id: UUID) -> None:
         self.statuses[room_id] = "generating"
 
-    async def complete_generation(self, room_id: UUID, model_key: str) -> None:
+    async def complete_generation(self, room_id: UUID) -> None:
         self.statuses[room_id] = "ready"
-        self.model_keys[room_id] = model_key
 
     async def fail_generation(self, room_id: UUID) -> None:
         self.statuses[room_id] = "failed"
@@ -178,15 +174,15 @@ class FakeStorage:
 
 
 class FakeQueue:
+    async def active_profiles(self) -> list[str]:
+        return self.profiles
+
     def __init__(self) -> None:
         self.interpretations: list[UUID] = []
-        self.builds: list[UUID] = []
+        self.profiles: list[str] = []
 
     async def enqueue_interpretation(self, generation_id: UUID) -> None:
         self.interpretations.append(generation_id)
-
-    async def enqueue_build(self, generation_id: UUID) -> None:
-        self.builds.append(generation_id)
 
 
 class FakeSubscription:
@@ -236,18 +232,6 @@ class FakeAiProvider:
         if isinstance(self.result, InterpretationFailed):
             raise self.result
         return self.result
-
-
-class FakeRoomBuilder:
-    def __init__(self, fail_with: str | None = None) -> None:
-        self.fail_with = fail_with
-        self.specs: list[RoomSpec] = []
-
-    async def build(self, spec: RoomSpec, output: Path) -> None:
-        self.specs.append(spec)
-        if self.fail_with:
-            raise RoomBuildFailed(self.fail_with)
-        await asyncio.to_thread(output.write_bytes, b"glTF-fake")
 
 
 class FakeCatalogRepository:

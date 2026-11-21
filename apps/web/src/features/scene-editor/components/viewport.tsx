@@ -4,6 +4,7 @@ import type { FloorCoverage, MountSurface, RoomSpecLike } from "@sim/scene-engin
 import dynamic from "next/dynamic";
 import { Component, useRef, useState, type DragEvent, type ReactNode } from "react";
 
+import { DownloadRoomButton } from "@/shared/scene/download-room-button";
 import type { FloorBounds } from "@/shared/scene/floor-grid";
 import { Alert, Button } from "@/shared/ui";
 import { InfoIcon } from "@/shared/ui/icons";
@@ -69,7 +70,6 @@ class ModelErrorBoundary extends Component<
 }
 
 export interface ViewportProps {
-  modelUrl: string;
   spec: RoomSpecLike;
   geometry: ViewportGeometry & {
     bounds: FloorBounds;
@@ -105,7 +105,6 @@ function hintFor(state: HintState): string {
 }
 
 export function Viewport({
-  modelUrl,
   spec,
   geometry,
   catalog,
@@ -195,7 +194,7 @@ export function Viewport({
         >
           <EditorCanvas
             key={attempt}
-            modelUrl={modelUrl}
+            spec={spec}
             surfaces={geometry.surfaces}
             mountSurfaces={mountSurfaces}
             bounds={geometry.bounds}
@@ -269,7 +268,10 @@ export function Viewport({
             </span>
           )}
         </div>
-        <span className="font-mono text-xs text-text-muted">{dimensionsLabel}</span>
+        <div className="flex flex-col items-end gap-2">
+          <span className="font-mono text-xs text-text-muted">{dimensionsLabel}</span>
+          <DownloadRoomButton spec={spec} />
+        </div>
       </div>
       {viewWindow}
     </div>

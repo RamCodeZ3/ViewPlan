@@ -27,9 +27,13 @@ describe("dog", () => {
     expect(camerasSeeingDog(cameras, occluders, pose(2.5, 3))).toEqual(["C1"]);
   });
 
-  it("hides behind furniture", () => {
+  it("hides behind solid furniture", () => {
+    const cabinets = occludersFromSpec({
+      ...(rectangular as unknown as RoomSpecLike),
+      objects: rectangular.objects.map((object) => ({ ...object, type: "cabinet" })),
+    } as unknown as RoomSpecLike);
     const low = [{ id: "C1", optics: { ...looking([2, 0.3, 0.12], 0), rotation: [0, 0, 0] } }];
-    expect(camerasSeeingDog(low as never, occluders, pose(2, 2.4))).toEqual([]);
+    expect(camerasSeeingDog(low as never, cabinets, pose(2, 2.4))).toEqual([]);
   });
 
   it("sits higher on its front", () => {

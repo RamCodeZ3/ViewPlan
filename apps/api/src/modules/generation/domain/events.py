@@ -13,5 +13,7 @@ def generation_event(generation: Generation) -> EventPayload:
         "roomId": str(generation.room_id),
         "status": generation.status.value,
         "error": generation.error,
+        "method": generation.method,
+        "fallbackReason": generation.fallback_reason,
         "updatedAt": generation.updated_at.isoformat(),
     }

@@ -3,8 +3,9 @@ from uuid import UUID
 from arq import ArqRedis, create_pool
 from arq.connections import RedisSettings
 
-INTERPRET_JOB = "interpret_generation"
-BUILD_JOB = "build_generation"
+from .worker_registry import WorkerRegistry
+
+INTERPRET_JOB = "frames_generation"
 
 
 def redis_settings(url: str) -> RedisSettings:
@@ -20,10 +21,10 @@ class ArqJobQueue:
         return cls(await create_pool(redis_settings(url)))
 
     async def enqueue_interpretation(self, generation_id: UUID) -> None:
-        await self._pool.enqueue_job(INTERPRET_JOB, str(generation_id))
+        await self._pool.enqueue_job(INTERPRET_JOB, str(generation_id), _queue_name="frames")
 
-    async def enqueue_build(self, generation_id: UUID) -> None:
-        await self._pool.enqueue_job(BUILD_JOB, str(generation_id))
+    async def active_profiles(self) -> list[str]:
+        return await WorkerRegistry(self._pool).active_profiles()
 
     async def close(self) -> None:
         await self._pool.aclose()

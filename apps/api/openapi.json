@@ -138,7 +138,7 @@
           },
           "review": {
             "default": false,
-            "description": "Pause for spec review before building",
+            "description": "Pause for spec review before completing",
             "title": "Review",
             "type": "boolean"
           },
@@ -153,6 +153,19 @@
             ],
             "description": "A RoomSpec JSON document to build without the AI step",
             "title": "Spec"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Room video, at most 30 seconds",
+            "title": "Video"
           }
         },
         "title": "Body_start_generation_api_v1_rooms__room_id__generations_post",
@@ -482,6 +495,17 @@
       },
       "GenerationResponse": {
         "properties": {
+          "cloudUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloudurl"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -497,6 +521,17 @@
               }
             ],
             "title": "Error"
+          },
+          "fallbackReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallbackreason"
           },
           "finishedAt": {
             "anyOf": [
@@ -533,9 +568,43 @@
           "kind": {
             "$ref": "#/components/schemas/GenerationKind"
           },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
           "prompt": {
             "title": "Prompt",
             "type": "string"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
           },
           "reference": {
             "anyOf": [
@@ -584,6 +653,10 @@
           "prompt",
           "kind",
           "intent",
+          "method",
+          "fallbackReason",
+          "quality",
+          "profile",
           "imageCount",
           "reference",
           "reviewRequired",
@@ -599,9 +672,11 @@
       "GenerationStatus": {
         "enum": [
           "queued",
+          "extracting",
+          "reconstructing",
+          "labeling",
           "interpreting",
           "awaiting_review",
-          "building",
           "completed",
           "failed"
         ],
@@ -613,10 +688,18 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "workerProfiles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Workerprofiles",
+            "type": "array"
           }
         },
         "required": [
-          "status"
+          "status",
+          "workerProfiles"
         ],
         "title": "HealthResponse",
         "type": "object"
@@ -952,17 +1035,6 @@
             "title": "Id",
             "type": "string"
           },
-          "modelUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Modelurl"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -997,7 +1069,6 @@
           "name",
           "status",
           "spec",
-          "modelUrl",
           "deviceCount",
           "cableLength",
           "createdAt",

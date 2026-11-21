@@ -14,6 +14,7 @@ class StartGenerationCommand:
     reference: ReferenceMeasure | None
     review_required: bool
     spec: RoomSpec | None
+    video: ImageInput | None = None
 
 
 @dataclass(frozen=True, slots=True)

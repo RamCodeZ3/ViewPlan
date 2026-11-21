@@ -2,7 +2,12 @@
 
 import { PerspectiveCamera } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { lookDirection, type CameraOptics, type MountSurface } from "@sim/scene-engine";
+import {
+  lookDirection,
+  type CameraOptics,
+  type MountSurface,
+  type RoomSpecLike,
+} from "@sim/scene-engine";
 import { Suspense, useLayoutEffect, useRef } from "react";
 import type { PerspectiveCamera as PerspectiveCameraImpl } from "three";
 
@@ -19,7 +24,7 @@ import { RoomModel } from "@/shared/scene/room-model";
 import { colors } from "@/shared/ui/theme";
 
 export interface CameraPovCanvasProps {
-  modelUrl: string;
+  spec: RoomSpecLike;
   optics: CameraOptics;
   viewerId: string;
   devices: readonly Device[];
@@ -59,7 +64,7 @@ function PovCamera({ optics }: { optics: CameraOptics }) {
 }
 
 export function CameraPovCanvas({
-  modelUrl,
+  spec,
   optics,
   viewerId,
   devices,
@@ -74,7 +79,7 @@ export function CameraPovCanvas({
       <ambientLight intensity={0.75} />
       <directionalLight position={[6, 10, 4]} intensity={1.4} />
       <Suspense fallback={null}>
-        <RoomModel url={modelUrl} />
+        <RoomModel spec={spec} />
       </Suspense>
       <FloorGrid bounds={bounds} />
       {showDog && <DogModel />}

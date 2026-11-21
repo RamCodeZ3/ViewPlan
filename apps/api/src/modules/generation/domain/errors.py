@@ -51,10 +51,6 @@ class InterpretationFailed(DomainError):
     code = "interpretation_failed"
 
 
-class RoomBuildFailed(DomainError):
-    code = "room_build_failed"
-
-
 class RoomHasNoSpec(ConflictError):
     code = "room_has_no_spec"
 

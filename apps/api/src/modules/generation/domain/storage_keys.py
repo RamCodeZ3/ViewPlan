@@ -25,9 +25,9 @@ def content_type_of(key: str) -> str:
     return _CONTENT_TYPE_BY_EXTENSION.get(key.rsplit(".", 1)[-1], "application/octet-stream")
 
 
-def model_key(room_id: UUID, generation_id: UUID) -> str:
-    return f"{_prefix(room_id, generation_id)}/room.glb"
+def video_key(generation_id: UUID) -> str:
+    return f"generations/{generation_id}/video.mp4"
 
 
-def spec_key(room_id: UUID, generation_id: UUID) -> str:
-    return f"{_prefix(room_id, generation_id)}/spec.json"
+def frame_key(generation_id: UUID, index: int) -> str:
+    return f"generations/{generation_id}/frames/{index}.jpg"

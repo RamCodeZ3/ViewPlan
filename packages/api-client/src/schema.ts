@@ -311,7 +311,7 @@ export interface components {
       referenceMeters?: number | null;
       /**
        * Review
-       * @description Pause for spec review before building
+       * @description Pause for spec review before completing
        * @default false
        */
       review: boolean;
@@ -320,6 +320,11 @@ export interface components {
        * @description A RoomSpec JSON document to build without the AI step
        */
       spec?: string | null;
+      /**
+       * Video
+       * @description Room video, at most 30 seconds
+       */
+      video?: string | null;
     };
     /** Cable */
     Cable: {
@@ -423,6 +428,8 @@ export interface components {
     GenerationKind: "initial" | "revision";
     /** GenerationResponse */
     GenerationResponse: {
+      /** Cloudurl */
+      cloudUrl?: string | null;
       /**
        * Createdat
        * Format: date-time
@@ -430,6 +437,8 @@ export interface components {
       createdAt: string;
       /** Error */
       error: string | null;
+      /** Fallbackreason */
+      fallbackReason: string | null;
       /** Finishedat */
       finishedAt: string | null;
       /**
@@ -442,8 +451,16 @@ export interface components {
       /** Intent */
       intent: string | null;
       kind: components["schemas"]["GenerationKind"];
+      /** Method */
+      method: string | null;
+      /** Profile */
+      profile: string | null;
       /** Prompt */
       prompt: string;
+      /** Quality */
+      quality: {
+        [key: string]: unknown;
+      } | null;
       reference: components["schemas"]["ReferenceMeasureResponse"] | null;
       /** Reviewrequired */
       reviewRequired: boolean;
@@ -467,15 +484,19 @@ export interface components {
      */
     GenerationStatus:
       | "queued"
+      | "extracting"
+      | "reconstructing"
+      | "labeling"
       | "interpreting"
       | "awaiting_review"
-      | "building"
       | "completed"
       | "failed";
     /** HealthResponse */
     HealthResponse: {
       /** Status */
       status: string;
+      /** Workerprofiles */
+      workerProfiles: string[];
     };
     /** InstallationResponse */
     InstallationResponse: {
@@ -605,8 +626,6 @@ export interface components {
        * Format: uuid
        */
       id: string;
-      /** Modelurl */
-      modelUrl: string | null;
       /** Name */
       name: string;
       /**

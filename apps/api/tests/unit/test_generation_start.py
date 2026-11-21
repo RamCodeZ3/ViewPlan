@@ -77,7 +77,6 @@ async def test_images_are_stored_and_interpretation_is_enqueued() -> None:
 
     assert generation.status is GenerationStatus.QUEUED
     assert h.queue.interpretations == [generation.id]
-    assert h.queue.builds == []
     assert list(h.storage.objects) == generation.image_keys
     assert generation.image_keys[0].endswith("/images/00.jpg")
     assert h.rooms.statuses[h.room_id] == "generating"
@@ -92,7 +91,8 @@ async def test_handwritten_spec_skips_interpretation() -> None:
         h.command(images=[], reference=None, spec=sample_spec())
     )
 
-    assert h.queue.builds == [generation.id]
+    assert generation.status is GenerationStatus.COMPLETED
+    assert h.rooms.statuses[h.room_id] == "ready"
     assert h.queue.interpretations == []
     assert h.rooms.specs[h.room_id] == sample_spec()
 
@@ -142,25 +142,25 @@ async def _awaiting_review(h: Harness) -> UUID:
     return generation.id
 
 
-async def test_approve_enqueues_build() -> None:
+async def test_approve_completes_immediately() -> None:
     h = Harness()
     generation_id = await _awaiting_review(h)
 
-    approved = await ApproveGeneration(h.rooms, h.queue, h.tracker).execute(generation_id)
+    approved = await ApproveGeneration(h.rooms, h.tracker).execute(generation_id)
 
-    assert approved.status is GenerationStatus.QUEUED
-    assert h.queue.builds == [generation_id]
+    assert approved.status is GenerationStatus.COMPLETED
+    assert h.rooms.statuses[h.room_id] == "ready"
 
 
-async def test_approve_with_edited_spec_replaces_it_before_building() -> None:
+async def test_approve_with_edited_spec_replaces_it_before_completion() -> None:
     h = Harness()
     generation_id = await _awaiting_review(h)
     edited = sample_spec().model_copy(update={"objects": []})
 
-    await ApproveGeneration(h.rooms, h.queue, h.tracker).execute(generation_id, edited)
+    await ApproveGeneration(h.rooms, h.tracker).execute(generation_id, edited)
 
     assert h.rooms.specs[h.room_id] == edited
-    assert h.queue.builds == [generation_id]
+    assert h.rooms.statuses[h.room_id] == "ready"
 
 
 async def test_approve_with_edited_spec_fills_a_missing_spec() -> None:
@@ -168,7 +168,7 @@ async def test_approve_with_edited_spec_fills_a_missing_spec() -> None:
     generation_id = await _awaiting_review(h)
     h.rooms.specs[h.room_id] = None
 
-    await ApproveGeneration(h.rooms, h.queue, h.tracker).execute(generation_id, sample_spec())
+    await ApproveGeneration(h.rooms, h.tracker).execute(generation_id, sample_spec())
 
     assert h.rooms.specs[h.room_id] == sample_spec()
 
@@ -176,7 +176,7 @@ async def test_approve_with_edited_spec_fills_a_missing_spec() -> None:
 async def test_approve_in_wrong_state_keeps_the_spec() -> None:
     h = Harness()
     generation_id = await _awaiting_review(h)
-    approve = ApproveGeneration(h.rooms, h.queue, h.tracker)
+    approve = ApproveGeneration(h.rooms, h.tracker)
     await approve.execute(generation_id)
     original = h.rooms.specs[h.room_id]
 
@@ -189,7 +189,7 @@ async def test_approve_in_wrong_state_keeps_the_spec() -> None:
 async def test_approve_twice_is_a_conflict() -> None:
     h = Harness()
     generation_id = await _awaiting_review(h)
-    approve = ApproveGeneration(h.rooms, h.queue, h.tracker)
+    approve = ApproveGeneration(h.rooms, h.tracker)
     await approve.execute(generation_id)
 
     with pytest.raises(InvalidGenerationTransition):
@@ -202,7 +202,7 @@ async def test_approve_without_spec_is_rejected() -> None:
     h.rooms.specs[h.room_id] = None
 
     with pytest.raises(InvalidGenerationRequest):
-        await ApproveGeneration(h.rooms, h.queue, h.tracker).execute(generation_id)
+        await ApproveGeneration(h.rooms, h.tracker).execute(generation_id)
 
 
 async def test_watch_streams_until_terminal_and_recovers_lost_events() -> None:

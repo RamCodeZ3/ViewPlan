@@ -1,14 +1,23 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import type { RoomSpec } from "@sim/api-client";
 import { useMemo, useState } from "react";
 
-import { Alert, Button, MeasureField, PanelTitle, SegmentedControl } from "@/shared/ui";
+import { Alert, Button, PanelTitle, SegmentedControl } from "@/shared/ui";
 
 import { generationCopy } from "../copy";
 import { parseSpec, validateSpec } from "../services/validate-spec";
+import { LiveMeasureField } from "./live-measure-field";
+import { MethodInfo } from "./method-info";
 import { PlanPreviewSvg } from "./plan-preview-svg";
 import { SpecTables } from "./spec-tables";
+
+const RoomPreview = dynamic(
+  () => import("@/shared/scene/room-preview").then((module) => module.RoomPreview),
+  { ssr: false },
+);
 
 const copy = generationCopy.review;
 
@@ -16,6 +25,10 @@ type Mode = "form" | "json";
 
 export interface ReviewPanelProps {
   original: RoomSpec;
+  method?: string | null;
+  fallbackReason?: string | null;
+  quality?: Record<string, unknown> | null;
+  cloudUrl?: string | null;
   readOnly: boolean;
   approving: boolean;
   approveFailed: boolean;
@@ -27,6 +40,10 @@ const stringify = (spec: RoomSpec) => JSON.stringify(spec, null, 2);
 
 export function ReviewPanel({
   original,
+  method,
+  fallbackReason,
+  quality,
+  cloudUrl,
   readOnly,
   approving,
   approveFailed,
@@ -78,6 +95,8 @@ export function ReviewPanel({
         />
       </header>
 
+      <MethodInfo method={method} fallbackReason={fallbackReason} quality={quality} />
+
       {errorCount > 0 && (
         <Alert tone="danger" title={copy.errors(errorCount)}>
           <ul className="m-0 flex list-disc flex-col gap-1 pl-4">
@@ -96,7 +115,7 @@ export function ReviewPanel({
               <legend className="mb-2 p-0 text-sm font-semibold">{copy.dimensions}</legend>
               <div className="grid grid-cols-3 gap-2">
                 {(["width", "length", "height"] as const).map((field) => (
-                  <MeasureField
+                  <LiveMeasureField
                     key={field}
                     label={copy[field]}
                     unit="m"
@@ -132,6 +151,14 @@ export function ReviewPanel({
               className="mx-auto max-h-[280px] w-full"
             />
           </div>
+          {errorCount === 0 && (
+            <RoomPreview
+              spec={draft}
+              cloudUrl={cloudUrl}
+              cloudToggle={copy.cloudToggle}
+              cloudError={copy.cloudError}
+            />
+          )}
           <figcaption className="text-xs text-text-subtle">{copy.previewCaption}</figcaption>
         </figure>
       </div>

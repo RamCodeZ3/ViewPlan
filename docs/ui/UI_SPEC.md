@@ -349,17 +349,26 @@ Whether a device is a camera is decided in the selection hook from catalog data,
 
 ---
 
-## 5. Screen 2 — Generate room from photos
+## 5. Screen 2 — Generate room from video or photos
 
 Route (new): `app/projects/[projectId]/rooms/[roomId]/generate/page.tsx`.
 Feature: `room-generation`. Mockup: `mockups/generacion.png`.
 
 Content column: `max-width: 1320px`, centered, 20 px side padding.
-Title `Generar sala desde fotos` (Space Grotesk 28), lead
-`La IA propone una especificación de la sala. Revísala y corrígela antes de que Blender construya el modelo 3D.`
+Title `Generar sala desde video o fotos` (Space Grotesk 28), lead
+`La IA propone una especificación de la sala. Revísala y corrígela para ver el modelo 3D.`
 Top-bar badge reflects the generation status (tones in 5.2).
 
 ### 5.1 Input panel (`Entrada`)
+
+Video input accepts mp4/mov/webm, at most 150 MiB and 30 seconds. Photos remain an
+alternative and may accompany a video. Show the selected filename and a removal action.
+Capture guide: walk slowly for 20–30 seconds with lights on, start and finish at the door,
+visit all four corners, hold the phone at chest height and avoid fast turns. Ask for a tape
+measurement of a wall or door. Disclose that selected frames go to Google when Gemini is used.
+The reference fields are required for both photos and video. Show extraction progress using
+`extracting`; `reconstructing` and `labeling` are also supported statuses.
+
 
 Form posted as `multipart/form-data` to `POST /rooms/{roomId}/generations`.
 
@@ -379,15 +388,17 @@ The **Eventos** log from the first proposal is removed. Do not render an event l
 
 ### 5.2 Stepper
 
-Five steps in an auto-fit grid (`minmax(min(170px, 100%), 1fr)`):
+Four steps in an auto-fit grid (`minmax(min(170px, 100%), 1fr)`):
 
 | Step | Status | Caption |
 |---|---|---|
-| 1 `En cola` | `queued` | `Fotos subidas` |
+| 1 `En cola` | `queued` | `Archivos subidos` |
 | 2 `Interpretando` | `interpreting` | `IA → RoomSpec` |
 | 3 `En revisión` | `awaiting_review` | `Tú confirmas` |
-| 4 `Construyendo` | `building` | `Blender → .glb` |
-| 5 `Completado` | `completed` | `Listo en el editor` |
+| 4 `Completado` | `completed` | `Listo en el editor` |
+
+Video statuses `extracting`, `reconstructing`, and `labeling` display their progress as the
+caption of the interpretation step.
 
 - Done: 30 px blue circle with white check. Current: orange 2 px ring with orange dot, title orange,
   `aria-current="step"`. Pending: gray ring with the step number.
@@ -402,7 +413,7 @@ Five steps in an auto-fit grid (`minmax(min(170px, 100%), 1fr)`):
   generation; close it on `completed`/`failed` or unmount. Fall back to polling
   `GET /generations/{id}` every 3 s if the stream errors.
 
-Top-bar badge tones: `queued`/`interpreting`/`building` → progress (`Generando…`),
+Top-bar badge tones: `queued`/`extracting`/`reconstructing`/`labeling`/`interpreting` → progress (`Generando…`),
 `awaiting_review` → progress (`Esperando tu revisión`), `completed` → info, `failed` → danger.
 
 ### 5.3 Review panel (`Revisión del RoomSpec`)
@@ -412,6 +423,10 @@ AI step it is hidden and the input panel takes the full width.
 
 - Header: title + `SegmentedControl` `Formulario` / `JSON`. JSON mode is a monospace editor of the
   whole spec (a `<textarea>` is enough for the MVP), validated on change.
+- Method metadata below the header shows `Medido` or `Estimado por IA` and the available
+  fallback reason. A warning lists reference rescaling, reference error and label warnings.
+- The 3D preview overlays the reduced metric point cloud when available, with translucent walls
+  and a default-on `Mostrar nube de puntos` toggle. Loading errors show a muted message.
 - Error summary `Alert` (danger) at the top: title `{n} error(es) impide(n) construir`, one line per error.
 - `Dimensiones (m)`: `Ancho`, `Largo`, `Alto` (`MeasureField`).
 - Plan preview (right of dimensions): SVG generated from the spec by a pure function in
@@ -465,7 +480,7 @@ Mockup: `mockups/proyectos.png`.
 | Status | Border | Badge | Body | Link to |
 |---|---|---|---|---|
 | `ready` | default | `Lista` (info) | Plan thumbnail; mono facts: dimensions (from spec) | Editor |
-| `generating` | warn | current generation step label (progress) | Indeterminate orange bar; `Blender está generando el modelo 3D.` (text per step) | Generate |
+| `generating` | warn | current generation step label (progress) | Indeterminate orange bar; `Se está procesando la sala.` (text per step) | Generate |
 | `failed` | danger | `Falló` (danger) | Error message, `Reintentar →` in red | Generate |
 | `draft` | default | `Borrador` (neutral) | `Sube fotos y una medida de referencia para generar la sala.` | Generate |
 

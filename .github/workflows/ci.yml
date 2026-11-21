@@ -21,6 +21,9 @@ jobs:
           pnpm --filter @sim/api-client generate
           git diff --exit-code packages/api-client
       - run: pnpm --filter @sim/api-client typecheck
+      - run: pnpm --filter @sim/room-geometry lint
+      - run: pnpm --filter @sim/room-geometry typecheck
+      - run: pnpm --filter @sim/room-geometry test
       - run: pnpm --filter @sim/scene-engine lint
       - run: pnpm --filter @sim/scene-engine typecheck
       - run: pnpm --filter @sim/scene-engine test
@@ -49,38 +52,22 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: uv sync --all-packages --frozen
 
       - name: Lint
         run: |
           (cd apps/api && uv run ruff check . && uv run ruff format --check .)
-          (cd apps/blender-worker && uv run ruff check . && uv run ruff format --check .)
+          (cd apps/recon-worker && uv run ruff check . && uv run ruff format --check .)
       - name: Typecheck
         run: |
           (cd apps/api && uv run mypy src tests)
-          (cd apps/blender-worker && uv run mypy src tests)
+          (cd apps/recon-worker && uv run mypy src tests)
       - name: Test
         run: |
           (cd apps/api && uv run pytest)
-          (cd apps/blender-worker && uv run pytest)
+          (cd apps/recon-worker && uv run pytest)
       - name: OpenAPI is up to date
         run: |
           (cd apps/api && uv run python scripts/export_openapi.py)
           git diff --exit-code apps/api/openapi.json
-
-  blender:
-    runs-on: ubuntu-latest
-    env:
-      BLENDER_VERSION: 5.2.3
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-      - name: Install Blender
-        run: |
-          sudo apt-get update && sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libgl1 libsm6
-          curl -fsSL "https://download.blender.org/release/Blender5.2/blender-${BLENDER_VERSION}-linux-x64.tar.xz" | tar -xJ -C /opt
-          echo "BLENDER_BIN=/opt/blender-${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
-      - run: uv sync --all-packages --frozen
-      - run: cd apps/blender-worker && uv run pytest -m blender

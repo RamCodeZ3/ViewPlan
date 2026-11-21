@@ -115,7 +115,7 @@ export function SceneEditorScreen({
   };
 
   const status = room.data?.status;
-  const ready = Boolean(room.data?.modelUrl) && geometry !== null;
+  const ready = Boolean(room.data?.spec) && geometry !== null;
 
   return (
     <>
@@ -184,9 +184,8 @@ export function SceneEditorScreen({
           </Alert>
         )}
         {problem === "failed" && <Alert tone="danger" title={editorCopy.saveFailed} />}
-        {ready && room.data?.modelUrl && geometry && spec ? (
+        {ready && geometry && spec ? (
           <Viewport
-            modelUrl={room.data.modelUrl}
             spec={spec}
             geometry={geometry}
             coverage={coverage}

@@ -14,6 +14,7 @@ const POLL_INTERVAL_MS = 3000;
 export interface StartGenerationArgs {
   roomId: string;
   images?: readonly File[];
+  video?: File;
   referenceDescription?: string;
   referenceMeters?: number;
   prompt?: string;
@@ -33,6 +34,7 @@ export function generationForm(args: StartGenerationArgs): FormData {
     form.append("spec", JSON.stringify(args.spec));
     return form;
   }
+  if (args.video) form.append("video", args.video, args.video.name);
   for (const image of args.images ?? []) form.append("images", image, image.name);
   form.append("referenceDescription", args.referenceDescription ?? "");
   form.append("referenceMeters", String(args.referenceMeters ?? ""));
@@ -106,6 +108,12 @@ export const generationApi = api.injectEndpoints({
               });
               if (event.status === "awaiting_review" || TERMINAL.includes(event.status)) {
                 refreshRoom();
+                void dispatch(
+                  generationApi.endpoints.getGeneration.initiate(generationId, {
+                    subscribe: false,
+                    forceRefetch: true,
+                  }),
+                );
               }
               if (TERMINAL.includes(event.status)) stop();
             });

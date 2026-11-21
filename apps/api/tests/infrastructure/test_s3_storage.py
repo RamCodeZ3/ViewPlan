@@ -10,6 +10,7 @@ from infrastructure.storage.s3 import ObjectNotFound, S3ObjectStorage
 async def storage(minio_endpoint: str) -> S3ObjectStorage:
     settings = Settings(
         s3_endpoint_url=minio_endpoint,
+        s3_public_endpoint_url=minio_endpoint,
         s3_access_key="sim",
         s3_secret_key=SecretStr("simsimsim"),
         s3_bucket="test-bucket",

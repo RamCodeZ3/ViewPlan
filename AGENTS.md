@@ -7,7 +7,7 @@ Read it fully before writing code. Follow it literally unless a task says otherw
 
 ## 1. Mission
 
-Build a web app where a user uploads photos of a room, gets a generated 3D model of it,
+Build a web app where a user uploads photos or video of a room, reviews its reconstructed specification,
 and simulates installing security cameras, enclosures and conduits to:
 
 - see which areas each camera covers
@@ -20,7 +20,7 @@ This is an **MVP**. Optimize for a clean, scalable architecture, not for feature
 
 ### In scope
 
-- Room generation from images and text specs (AI produces a spec, Blender builds the mesh)
+- Room reconstruction from photos or video and a reference measurement, or a supplied RoomSpec
 - Scene editor: place, move and rotate cameras, enclosures and conduits from a preloaded catalog
 - Camera POV view with adjustable direction
 - Coverage and blind-spot analysis (client side)
@@ -36,11 +36,11 @@ This is an **MVP**. Optimize for a clean, scalable architecture, not for feature
 
 ## 3. Guiding principles
 
-1. **The AI never produces meshes.** It produces a validated `RoomSpec` JSON. Blender builds geometry from it.
-2. **Blender never runs inside a web request.** Generation is asynchronous through a queue.
+1. **The AI never produces meshes.** It produces a validated `RoomSpec` JSON; browser geometry derives from the spec.
+2. **Reconstruction never runs inside a web request.** Generation is asynchronous through queues.
 3. **`RoomSpec` is the central contract.** One JSON Schema, validated in API, worker and web.
 4. **Backend modules are isolated.** They communicate through use cases or events, never through each other's ORM models.
-5. **Ports in the domain, adapters in infrastructure.** AI provider, storage, queue and Blender runner are swappable.
+5. **Ports in the domain, adapters in infrastructure.** AI provider, storage, queue and reconstruction adapters are swappable.
 6. **Pure logic lives in packages.** Geometry and coverage math has no React and no HTTP.
 7. **Redux holds serializable data only.** Never store three.js objects in the store.
 8. **Units are meters.** Rotations are degrees in JSON and radians only inside three.js.
@@ -55,7 +55,7 @@ This is an **MVP**. Optimize for a clean, scalable architecture, not for feature
 | Queue | Redis, ARQ |
 | Database | PostgreSQL 16 (JSONB for specs and scenes) |
 | Storage | MinIO locally, S3 in production |
-| 3D | Blender (pinned version) run headless as a subprocess, glTF/GLB output |
+| 3D | three.js in the browser via `packages/room-geometry`; MapAnything / RANSAC in `apps/recon-worker` |
 | Python tooling | uv, ruff, pytest, mypy |
 | TS tooling | eslint, prettier, vitest, openapi-typescript |
 
@@ -66,10 +66,11 @@ security-cam-sim/
 ├── apps/
 │   ├── web/
 │   ├── api/
-│   └── blender-worker/
+│   └── recon-worker/
 ├── packages/
 │   ├── api-client/
 │   ├── scene-engine/
+│   ├── room-geometry/
 │   ├── room-spec/
 │   └── shared-config/
 ├── assets/
@@ -77,79 +78,18 @@ security-cam-sim/
 ├── infra/
 │   ├── docker-compose.yml
 │   ├── Dockerfile.api
-│   └── Dockerfile.worker
+│   ├── Dockerfile.frames
+│   ├── Dockerfile.recon
+│   └── Dockerfile.recon-cuda
 ├── pnpm-workspace.yaml
 ├── turbo.json
 └── package.json
 ```
 
-### 5.1 Workspace files
+### 5.1 Workspace commands
 
-`pnpm-workspace.yaml`
-
-```yaml
-packages:
-  - apps/*
-  - packages/*
-```
-
-Root `package.json`
-
-```json
-{
-  "name": "security-cam-sim",
-  "private": true,
-  "packageManager": "pnpm@9.12.0",
-  "scripts": {
-    "dev": "turbo run dev --parallel",
-    "build": "turbo run build",
-    "lint": "turbo run lint",
-    "test": "turbo run test",
-    "typecheck": "turbo run typecheck",
-    "gen:api": "pnpm --filter @sim/api openapi && pnpm --filter @sim/api-client generate",
-    "gen:spec": "pnpm --filter @sim/room-spec generate",
-    "infra:up": "docker compose -f infra/docker-compose.yml up -d"
-  },
-  "devDependencies": {
-    "turbo": "^2.1.0"
-  }
-}
-```
-
-`turbo.json`
-
-```json
-{
-  "$schema": "https://turbo.build/schema.json",
-  "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": [".next/**", "dist/**"] },
-    "dev": { "cache": false, "persistent": true },
-    "lint": {},
-    "typecheck": { "dependsOn": ["^build"] },
-    "test": { "dependsOn": ["^build"] }
-  }
-}
-```
-
-### 5.2 Python apps inside pnpm
-
-Python apps expose a `package.json` so every command runs through pnpm.
-
-`apps/api/package.json`
-
-```json
-{
-  "name": "@sim/api",
-  "private": true,
-  "scripts": {
-    "dev": "uv run fastapi dev src/main.py",
-    "lint": "uv run ruff check . && uv run ruff format --check .",
-    "typecheck": "uv run mypy src",
-    "test": "uv run pytest",
-    "openapi": "uv run python scripts/export_openapi.py"
-  }
-}
-```
+The root `package.json` and `turbo.json` define workspace commands and task dependencies.
+Python apps expose pnpm scripts that invoke `uv` for development, lint, type checking and tests.
 
 ## 6. Backend architecture (`apps/api`)
 
@@ -176,7 +116,8 @@ apps/api/src/
 │   └── analysis/
 └── infrastructure/
     ├── ai/
-    ├── blender/
+    ├── labeling/
+    ├── reconstruction/
     ├── storage/
     └── queue/
 ```
@@ -220,6 +161,8 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from uuid import UUID, uuid4
 
+from .room_spec import RoomSpec
+
 
 class RoomStatus(StrEnum):
     DRAFT = "draft"
@@ -234,8 +177,7 @@ class Room:
     project_id: UUID
     name: str
     status: RoomStatus
-    spec: dict | None
-    model_key: str | None
+    spec: RoomSpec | None
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     @classmethod
@@ -246,7 +188,6 @@ class Room:
             name=name,
             status=RoomStatus.DRAFT,
             spec=None,
-            model_key=None,
         )
 ```
 
@@ -343,179 +284,117 @@ async def create_room(
 ## 7. Generation pipeline
 
 ```text
-Web ──POST /rooms/{id}/generations──▶ API ──enqueue──▶ Redis ──▶ Worker
- ▲                                      │                          │
- └──────── SSE /generations/{id}/events ┴── Postgres ◀─────────────┘
-                                           MinIO/S3 (images, .glb)
+Web → API → Redis (frames → recon:cuda or recon:cpu) → recon-worker
+  ↑          ↕                 ↕                       ↕
+  └── SSE ← Postgres          MinIO/S3 ← media, frames, cloud and labels
 ```
 
 ### 7.1 Stages
 
-1. **Upload**: API stores images in object storage and creates a `generation` row with status `queued`.
-2. **Interpret**: worker sends images, user prompt and reference measurement to the `AiProvider`, which returns a `RoomSpec`.
-3. **Validate**: spec is validated against the shared schema. Failure marks the generation `failed` with a readable error.
-4. **Review** (optional per request): status moves to `awaiting_review` so the user can edit the spec.
-5. **Build**: worker runs Blender headless with the spec and produces a `.glb`.
-6. **Publish**: worker uploads the `.glb`, updates the room (`status=ready`, `model_key`) and emits a final event.
+The API stores input and queues a generation. The worker extracts frames for video, routes
+capable jobs to reconstruction, estimates layout and labels objects, validates the RoomSpec,
+and pauses for review when required. Approval completes the generation and updates the room.
+A supplied spec skips interpretation. Photos also route to capable reconstruction workers; revisions use Gemini. The browser
+renders geometry from the resulting spec. Failures are recorded with readable errors.
+Statuses are `queued`, `extracting`, `reconstructing`, `labeling`, `interpreting`,
+`awaiting_review`, `completed`, and `failed`.
 
-Assistant messages are classified locally from text only (Spanish and English). Off-topic messages
-return without AI or generation work. On-topic messages create `kind=revision` generations with
+Assistant messages are classified locally from Spanish or English text. Off-topic messages
+return without generation work. On-topic messages create `kind=revision` generations with
 `intent=extend|update`, optional photos and no reference measurement. Interpretation revises the
-current spec; unchanged ids, scale and origin are preserved. Revisions build without a review pause.
+current spec and preserves unchanged ids, scale and origin; revisions do not pause for review.
 
-Status values: `queued`, `interpreting`, `awaiting_review`, `building`, `completed`, `failed`.
+`POST /rooms/{roomId}/generations` accepts optional multipart `video` (mp4/mov/webm,
+`MAX_VIDEO_BYTES`, default 150 MiB), alongside or instead of photos. Media input requires both
+reference fields and cannot be combined with `spec`. Videos are stored at
+`generations/{id}/video.mp4`. The `frames` queue runs extraction in `apps/recon-worker`:
+ffprobe validates duration (default 30 s), ffmpeg limits resolution to 1080p and samples at
+2 fps, numpy filters by Laplacian variance, and evenly spread sharp frames are stored at
+`generations/{id}/frames/{n}.jpg`. Fewer than eight sharp frames fails with a readable error.
+Frames sent to Gemini leave for Google,
+as disclosed in the upload form. Video limits, sharpness threshold and frame count are
+configured through the documented environment settings.
+The generation table includes `video_key`, `frame_keys`, `profile`, `method`,
+`fallback_reason` and `quality` for the reconstruction pipeline.
+
 
 ### 7.2 Ports
 
-`modules/generation/domain/ports.py`
+`modules/generation/domain/ports.py` defines `AiProvider` (`interpret_room`, `revise_room`),
+`SceneReconstructor.reconstruct`, `ObjectLabeler.label`, and `MeasuredBoxLabeler.name_boxes`
+(the names-only port), as well as storage, queue, repository and room gateway ports.
+The Gemini adapter requests schema-constrained JSON, validates it, retries invalid answers once
+per model, and falls back across the configured `GEMINI_MODELS` chain. Modules communicate
+through facades and consumer-owned adapters.
 
-```python
-from pathlib import Path
-from typing import Protocol
+## 8. Reconstruction worker (`apps/recon-worker`)
 
-from modules.rooms.domain.room_spec import RoomSpec
+The worker contains `worker.py`, `pipeline.py`, `frames.py`, `profile.py`, `routing.py`,
+`metric.py`, `layout.py`, `planes.py`, `objects.py`, `labeling.py`, `labeler_factory.py`,
+`point_cloud.py` and `assemble.py` under `src/`. It uses ARQ with one job per queue consumer,
+three attempts and `JOB_TIMEOUT_SECONDS`. Frame extraction, reconstruction and local SAM
+inference run with timeouts; reconstruction and SAM use killable subprocesses. Repeated jobs
+write deterministic generation-scoped storage keys.
 
+Run `pnpm --filter @sim/recon-worker start` (the Python launcher), which always consumes
+`frames` and additionally consumes `recon:cpu` or `recon:cuda` for a capable profile.
+`RECON_PROFILE=auto|none|cpu|cuda` overrides automatic selection. Automatic CUDA detection
+uses an optional, lazily imported torch, then nvidia-smi if torch cannot be imported.
+Without CUDA, CPU requires AVX2 and `RECON_MIN_RAM_GB` (16) and `RECON_MIN_CORES` (1).
+RAM detection respects Linux container memory limits. Frame defaults are configurable through
+`RECON_FRAMES_NONE=12`, `RECON_FRAMES_CPU=10` and `RECON_FRAMES_CUDA=24`.
+Capable consumers publish `recon:workers:{id}` with `RECON_HEARTBEAT_TTL_SECONDS` (60),
+refresh at one third of the TTL and remove their key on shutdown. Expired keys cannot route jobs.
+`GET /api/v1/health` returns `{ status, workerProfiles }`, listing active reconstruction profiles.
+Frames route to CUDA before CPU. With no capable worker, Gemini runs with
+`method=ai_estimate`, `profile=none`, `fallbackReason=no_capable_worker`.
+Revisions retain their existing Gemini interpretation flow.
+Generation responses expose nullable `method`, `fallbackReason`, `quality`, `profile` and
+`cloudUrl`. `imageCount` counts extracted frames plus uploaded photos. Both are passed to Gemini when interpretation is used.
+Heavy torch CPU/CUDA extras are installed only in `infra/Dockerfile.recon` and
+`infra/Dockerfile.recon-cuda`. The lightweight `infra/Dockerfile.frames` serves the `app`
+compose profile. Optional `recon-cpu` and `recon-gpu` compose profiles do not start through
+`pnpm infra:up`. Base workspace installation and tests require no ML extras.
 
-class AiProvider(Protocol):
-    async def revise_room(
-        self, spec: RoomSpec, images: list[ImageInput], instruction: str, intent: RoomIntent
-    ) -> RoomSpec: ...
+### Metric layout
 
-    async def interpret_room(
-        self,
-        images: list[ImageInput],
-        prompt: str,
-        reference: ReferenceMeasure,
-    ) -> RoomSpec: ...
+Capable reconstruction workers use the lazy MapAnything adapter with the Apache checkpoint
+`facebook/map-anything-apache` in a killable subprocess. CPU uses reduced resolution and
+memory-efficient inference; CUDA uses mixed precision. Numpy-only plane RANSAC extracts the
+lowest large floor plane, ceiling and vertical walls. The MVP closes a convex polygon from
+wall half-planes; inconsistent or concave closures fall back to Gemini for review. Opening candidates are enclosed gaps in wall
+point density. This cannot distinguish missing observations from genuine openings reliably.
+Reference checking matches the closest measured dimension in the described category (wall
+length by default; height or door/window width when named). Errors below 10% are accepted,
+10–25% rescale all measured geometry, above 25% use Gemini. Thresholds are environment settings.
+Incomplete layout passes detected height to Gemini as a hint. Successful metric generations
+pause at `awaiting_review`, keep the unchanged RoomSpec contract, persist quality and a reduced
+POINTS GLB at `generations/{id}/cloud.glb`, and presign `cloudUrl` on generation reads.
+Synthetic geometry tests require numpy only; no ML models are downloaded in tests.
 
+### Local objects
 
-class RoomBuilder(Protocol):
-    async def build(self, spec: RoomSpec, output: Path) -> None: ...
-
-
-class ObjectStorage(Protocol):
-    async def put(self, key: str, data: bytes, content_type: str) -> None: ...
-
-    async def get(self, key: str) -> bytes: ...
-
-    async def presigned_url(self, key: str, expires_in: int = 3600) -> str: ...
-```
-
-The current `AiProvider` adapter is Google Gemini (`infrastructure/ai/gemini.py`), configured
-through `GEMINI_API_KEY` and `GEMINI_MODELS`, an ordered fallback chain that defaults to the
-free-tier models with image input, best first. It requests JSON output constrained by the
-`RoomSpec` schema, validates it with Pydantic, asks each model once to repair an invalid answer,
-and moves to the next model on quota, availability or format failures.
-`RoomBuilder` is implemented by the worker (`apps/blender-worker/src/runner.py`), not the API.
-
-Modules call each other only through `modules/<name>/facade.py`; the consumer wraps the facade in
-an adapter that satisfies its own port.
-
-## 8. Blender worker (`apps/blender-worker`)
-
-```text
-apps/blender-worker/
-├── src/
-│   ├── worker.py
-│   ├── pipeline.py
-│   └── runner.py
-├── blender_scripts/
-│   ├── build_room.py
-│   ├── materials.py
-│   └── export_glb.py
-└── package.json
-```
-
-Rules:
-
-- Blender runs as a **subprocess**: `blender --background --python blender_scripts/build_room.py -- <spec.json> <out.glb>`.
-- Never import `bpy` in the API or in worker orchestration code. Only `blender_scripts/` may import it.
-- One job per process. Enforce a timeout and a memory limit.
-- Pin the Blender version in `Dockerfile.worker` (currently 5.2.3).
-- The worker must be idempotent: re-running a job with the same input overwrites the same storage keys.
-
-`src/runner.py`
-
-```python
-import asyncio
-from pathlib import Path
-
-BUILD_SCRIPT = Path(__file__).parent.parent / "blender_scripts" / "build_room.py"
-
-
-class BlenderFailed(RuntimeError):
-    pass
-
-
-async def run_blender(spec_path: Path, output_path: Path, timeout: float = 180.0) -> None:
-    process = await asyncio.create_subprocess_exec(
-        "blender",
-        "--background",
-        "--python",
-        str(BUILD_SCRIPT),
-        "--",
-        str(spec_path),
-        str(output_path),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-
-    try:
-        _, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
-    except TimeoutError:
-        process.kill()
-        raise BlenderFailed(f"Blender exceeded {timeout:.0f}s") from None
-
-    if process.returncode != 0:
-        raise BlenderFailed(stderr.decode(errors="replace")[-2000:])
-```
-
-`blender_scripts/build_room.py`
-
-```python
-import json
-import sys
-from pathlib import Path
-
-import bpy
-
-from export_glb import export_glb
-from materials import apply_default_materials
-
-
-def parse_args() -> tuple[Path, Path]:
-    args = sys.argv[sys.argv.index("--") + 1 :]
-    return Path(args[0]), Path(args[1])
-
-
-def reset_scene() -> None:
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-
-
-def build_walls(spec: dict) -> None:
-    ...
-
-
-def build_openings(spec: dict) -> None:
-    ...
-
-
-def main() -> None:
-    spec_path, output_path = parse_args()
-    spec = json.loads(spec_path.read_text())
-
-    reset_scene()
-    build_walls(spec)
-    build_openings(spec)
-    apply_default_materials()
-    export_glb(output_path)
-
-
-if __name__ == "__main__":
-    main()
-```
-
-Export settings: glTF binary, `+Y up`, apply modifiers, no cameras, no lights, Draco or meshopt compression.
+`ObjectLabeler.label(frames, categories)` returns normalized xyxy boxes with confidence and
+optional full-frame masks. MapAnything supplies the exact preprocessed image matching each
+depth grid, preventing crop/resize drift. Numpy projects pixels with Z-depth, intrinsics and
+cam-to-world pose, applies the same floor transform and scale as the layout, merges overlapping
+boxes of the same label, and extends each box to the floor. RoomSpec shape is unchanged.
+`labels.json` records measured boxes and labels at `generations/{id}/labels.json`.
+CUDA tries SAM 3 then Qwen for unnamed detections; CPU uses Ollama Qwen by default and may
+try a local Geti Instant Learn SAM3 OpenVINO export with `SAM3_OPENVINO_MODEL_DIR`. SAM adapters
+run in timeout-controlled subprocesses with lazy imports. Ollama defaults to `qwen3-vl:8b`;
+any model containing `-cloud` is rejected. Configure `OLLAMA_URL` to reach the local server
+from the worker (a host Ollama service needs a reachable host address inside Docker).
+If local detection fails, numpy clusters the non-structural cloud into measured boxes and
+Gemini names them with `fallbackReason=labeler_unavailable`. Confidence below
+`LABELER_CONFIDENCE_THRESHOLD` (0.4) triggers Gemini only for those boxes (`low_confidence`).
+A separate names-only port prevents Gemini from modifying geometry. Method remains `metric`.
+If Gemini is unavailable too, measurements remain available for review with `quality.labelWarning`.
+Object labeling emits `labeling` before pausing at `awaiting_review`. Review remains mandatory
+for metric generations. This phase is covered with synthetic projection and fake-port tests.
+The optional CPU OpenVINO runtime can be installed with Docker build argument
+`INSTALL_SAM3_OPENVINO=true`; mount its exported models and set `SAM3_OPENVINO_MODEL_DIR`.
+ML dependencies remain Docker-only and are never required by base workspace sync or tests.
 
 ## 9. `RoomSpec` contract
 
@@ -543,75 +422,19 @@ Rules:
 - All lengths in meters, all positions in the floor plane `[x, z]`, height along `y`.
 - Wall ids are unique. Openings reference an existing wall and must fit inside it.
 - `version` is mandatory. Breaking changes bump it and ship a migration function.
-- The AI response is parsed and validated. Invalid output is a failure, never a partial build.
+- The AI response is parsed and validated. Invalid output is a failure, never a partial result.
 
-`modules/rooms/domain/room_spec.py`
-
-```python
-from typing import Annotated, Literal
-
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-Meters = Annotated[float, Field(gt=0, le=100)]
-Point = tuple[float, float]
-
-
-class Dimensions(BaseModel):
-    width: Meters
-    length: Meters
-    height: Meters
-
-
-class Wall(BaseModel):
-    id: str
-    start: Point
-    end: Point
-    thickness: Meters = 0.15
-
-
-class Opening(BaseModel):
-    id: str
-    type: Literal["door", "window"]
-    wall: str
-    offset: Annotated[float, Field(ge=0)]
-    width: Meters
-    height: Meters
-    sill: Annotated[float, Field(ge=0)] = 0
-
-
-class RoomObject(BaseModel):
-    id: str
-    type: str
-    position: Point
-    size: tuple[Meters, Meters, Meters]
-    rotation: float = 0
-
-
-class RoomSpec(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    version: Literal[1] = 1
-    dimensions: Dimensions
-    walls: list[Wall] = Field(min_length=3)
-    openings: list[Opening] = []
-    objects: list[RoomObject] = []
-
-    @model_validator(mode="after")
-    def openings_reference_existing_walls(self) -> "RoomSpec":
-        wall_ids = {wall.id for wall in self.walls}
-        missing = {opening.wall for opening in self.openings} - wall_ids
-        if missing:
-            raise ValueError(f"Openings reference unknown walls: {sorted(missing)}")
-        return self
-```
+The API validates the schema using the Pydantic models in `modules/rooms/domain/room_spec.py`;
+contract tests verify their agreement with the JSON Schema.
 
 ## 10. Data model
 
 ```text
 projects        id, name, owner_id, created_at, updated_at
-rooms           id, project_id, name, status, room_spec (jsonb), model_key, created_at, updated_at
+rooms           id, project_id, name, status, room_spec (jsonb), created_at, updated_at
 generations     id, room_id, status, prompt, image_keys (text[]), reference (jsonb),
-                review_required, error, started_at, finished_at, created_at, updated_at
+                review_required, kind, intent, video_key, frame_keys, profile, method, fallback_reason,
+                quality, error, started_at, finished_at, created_at, updated_at
 catalog_items   id, slug (unique, used as catalogId in scenes), type, name, model_key, specs (jsonb)
 installations   id, room_id, scene (jsonb), version, updated_at
 ```
@@ -671,7 +494,7 @@ Every catalog item ships technical specs, because analysis depends on them:
 
 ## 11. API surface
 
-All routes live under `/api/v1`.
+All routes live under `/api/v1`. `GET /health` returns status and active worker profiles.
 
 ```text
 POST   /projects                            (header X-Owner-Id)
@@ -687,8 +510,7 @@ POST   /rooms/{roomId}/assistant/messages  → 200 { intent, generationId, statu
 POST   /rooms/{roomId}/generations          → 202 { generationId, status }
 GET    /generations/{generationId}
 GET    /rooms/{roomId}/generations/latest   (newest generation of the room, 404 when none)
-POST   /generations/{generationId}/approve  (awaiting_review → queued, enqueues the build;
-                                             optional body { spec } replaces the room spec first)
+POST   /generations/{generationId}/approve  (awaiting_review → completed; optional { spec } replaces the room spec first)
 GET    /generations/{generationId}/events   → SSE
 
 GET    /catalog?type=camera
@@ -701,8 +523,8 @@ POST   /rooms/{roomId}/analysis             → 501 until phase 2
 
 `POST /rooms/{roomId}/generations` is `multipart/form-data`:
 
-- `images` (repeatable, jpeg/png/webp/heic) + `referenceDescription` + `referenceMeters`, optional `prompt` and `review`; or
-- `spec`: a RoomSpec JSON string, which skips the AI step and goes straight to the build.
+- `images` (repeatable, jpeg/png/webp/heic) and/or `video` (mp4/mov/webm), with `referenceDescription` and `referenceMeters`, optional `prompt` and `review`; or
+- `spec`: a RoomSpec JSON string, which skips interpretation.
 
 `POST /rooms/{roomId}/assistant/messages` accepts multipart `message` (1–2000 characters) and
 optional repeatable `images` with the generation upload limits/types. Validation checks room
@@ -947,7 +769,7 @@ room-spec.schema.json → Pydantic validation (api, worker) + TS types (web, sce
 - **Do not add comments that restate the code.** Comment only to explain a non-obvious *why*, a workaround, or a constraint.
 - No dead code, no commented-out code, no `TODO` without an issue reference.
 - Small functions with a single responsibility. Early returns over deep nesting.
-- Name things by what they are: `computeCoverage`, `RoomRepository`, `BlenderFailed`.
+- Name things by what they are: `computeCoverage`, `RoomRepository`, `ReconstructionError`.
 - Keep files focused. Split when a file exceeds roughly 200 lines.
 
 ### 15.2 Python
@@ -997,7 +819,7 @@ plugins = ["pydantic.mypy"]
 | `domain` and `application` | pytest | Pure unit tests with in-memory fakes of ports |
 | `infrastructure` | pytest + testcontainers | Real Postgres and Redis |
 | API | pytest + httpx `AsyncClient` | Contract and error mapping |
-| Blender scripts | pytest | Run headless on fixture specs, assert the `.glb` loads and has expected bounds |
+| Recon worker | pytest | Synthetic geometry, frame extraction, profiles, labeling and pipeline with fake ports |
 | `scene-engine` | vitest | Deterministic geometry fixtures (coverage ratio, path length) |
 | Web | vitest + Testing Library | Slices, hooks and key components |
 
@@ -1050,64 +872,15 @@ Configuration lives in `core/config.py` using `pydantic-settings`. Every setting
 
 ## 18. Roadmap
 
-Work in this order. Each phase ends with a working, tested increment.
-
-### Phase 0 — Foundation
-
-- [ ] Initialize pnpm workspace, Turborepo and shared configs
-- [ ] Add `docker-compose` with Postgres, Redis and MinIO
-- [ ] Scaffold `apps/api` with `core/`, health route and Alembic
-- [ ] Scaffold `apps/web` with the store, provider and layout
-- [ ] CI pipeline: lint, typecheck, test on every PR
-
-**Done when:** `pnpm infra:up && pnpm dev` starts everything and `pnpm test` passes.
-
-### Phase 1 — Core CRUD and contracts
-
-- [ ] Modules `projects`, `rooms`, `catalog` with full layers and tests
-- [ ] Alembic migrations for all MVP tables
-- [ ] OpenAPI export and generated `api-client`
-- [ ] Seed script that loads the catalog from `assets/catalog`
-
-**Done when:** the web app lists projects and catalog items through the generated client.
-
-### Phase 2 — Scene editor with a hardcoded room
-
-- [ ] `scene-engine`: frustum, coverage grid, occlusion by raycast, blind-spot clustering
-- [ ] Editor canvas: load `.glb`, place and move catalog devices, rotate cameras
-- [ ] Camera POV view with adjustable direction
-- [ ] Coverage overlay and blind-spot highlighting
-- [ ] `installations` module with versioned save and load
-
-**Done when:** a user can place cameras in a fixed sample room, see coverage update live and reload the saved scene.
-
-### Phase 3 — Blender generation from a handwritten spec
-
-- [ ] `RoomSpec` schema, Pydantic models and generated TS types
-- [ ] Worker with ARQ, storage adapter and Blender runner
-- [ ] `build_room.py` with walls, floor, ceiling, doors and windows
-- [ ] `generation` module with events over SSE
-- [ ] Editor loads the generated `.glb` for a room
-
-**Done when:** posting a valid `RoomSpec` yields a `.glb` visible in the editor.
-
-### Phase 4 — AI interpretation
-
-- [ ] `AiProvider` port and one adapter
-- [ ] Prompt and structured output that returns a `RoomSpec`
-- [ ] Reference measurement input required from the user
-- [ ] Spec review and edit step before the build
-- [ ] Failure handling with clear user-facing messages
-
-**Done when:** a user uploads images and a reference measure, reviews the spec and gets a model.
-
-### Phase 5 — Cabling and reports
-
-- [ ] Cable routing and length in `scene-engine`
-- [ ] Cable editing in the editor
-- [ ] Optional `analysis` module with a server-side report
-
-**Done when:** every camera shows a routed cable with its length and the total is summarized.
+- [x] Foundation: workspace, services, API, web and CI.
+- [x] Core CRUD, catalog and generated contracts.
+- [x] Scene editor, camera views, coverage and versioned installations.
+- [x] RoomSpec generation, browser geometry, queued processing and SSE.
+- [x] AI interpretation, review and error handling.
+- [x] Cable routing and editing.
+- [x] Video ingestion, worker profiles, metric reconstruction and local object labeling.
+- [ ] Calibrate reconstruction thresholds and profiles with tape-measured rooms on CPU and CUDA hardware.
+- [ ] Server-side analysis and reports (phase 2).
 
 ## 19. Definition of done
 
@@ -1124,11 +897,10 @@ A task is complete only when all of these hold:
 
 | Risk | Mitigation |
 |---|---|
-| AI misestimates real dimensions | Require a reference measurement, allow editing the spec before building |
-| Blender API changes between versions | Pin the version in the worker image, cover scripts with headless tests |
-| Heavy `.glb` files | Apply Draco or meshopt, keep catalog models low poly, use LOD |
-| Coverage cost on large rooms | Adaptive grid step, Web Worker execution, cancelation |
-| Spec drift across apps | Single JSON Schema, generated types, CI check for dirty output |
+| Estimated dimensions or opening candidates are inaccurate | Reference measurement, quality metadata and spec review |
+| Reconstruction models require substantial resources | Profile selection, timeouts and Gemini fallback |
+| Coverage cost on large rooms | Grid step and Web Worker execution with cancellation |
+| Spec drift across apps | Single JSON Schema, generated types and CI checks |
 
 ## 21. Working agreements for the agent
 
@@ -1136,86 +908,3 @@ A task is complete only when all of these hold:
 - Never skip a phase gate. Finish and verify each phase before starting the next.
 - Prefer small PRs that each leave the repo in a working state.
 - When in doubt between flexibility and simplicity, choose simplicity. This is an MVP.
-
-## Metric reconstruction — implemented video contract
-
-The approved metric reconstruction plan supersedes the older generation descriptions above.
-Room geometry is built in the browser by `packages/room-geometry`; there is no build job.
-`POST /rooms/{roomId}/generations` accepts optional multipart `video` (mp4/mov/webm,
-`MAX_VIDEO_BYTES`, default 150 MiB), alongside or instead of photos. Media input requires both
-reference fields and cannot be combined with `spec`. Videos are stored at
-`generations/{id}/video.mp4`. The `frames` queue runs extraction in `apps/recon-worker`:
-ffprobe validates duration (default 30 s), ffmpeg limits resolution to 1080p and samples at
-2 fps, numpy filters by Laplacian variance, and evenly spread sharp frames are stored at
-`generations/{id}/frames/{n}.jpg`. Fewer than eight sharp frames fails with a readable error.
-Photos retain the existing interpretation flow. Frames sent to Gemini leave for Google,
-as disclosed in the upload form. Video limits, sharpness threshold and frame count are
-configured through the documented environment settings.
-Generation statuses additionally include `extracting`, `reconstructing` and `labeling`.
-The generation table now includes `video_key`, `frame_keys`, `profile`, `method`,
-`fallback_reason` and `quality` for the reconstruction pipeline.
-
-
-### Reconstruction worker profiles (phase 3)
-
-Run `pnpm --filter @sim/recon-worker start` (the Python launcher), which always consumes
-`frames` and additionally consumes `recon:cpu` or `recon:cuda` for a capable profile.
-`RECON_PROFILE=auto|none|cpu|cuda` overrides automatic selection. Automatic CUDA detection
-uses an optional, lazily imported torch, then nvidia-smi if torch cannot be imported.
-Without CUDA, CPU requires AVX2 and `RECON_MIN_RAM_GB` (16) and `RECON_MIN_CORES` (1).
-RAM detection respects Linux container memory limits. Frame defaults are configurable through
-`RECON_FRAMES_NONE=12`, `RECON_FRAMES_CPU=10` and `RECON_FRAMES_CUDA=24`.
-Capable consumers publish `recon:workers:{id}` with `RECON_HEARTBEAT_TTL_SECONDS` (60),
-refresh at one third of the TTL and remove their key on shutdown. Expired keys cannot route jobs.
-`GET /api/v1/health` returns `{ status, workerProfiles }`, listing active reconstruction profiles.
-Frames route to CUDA before CPU. With no capable worker, Gemini runs with
-`method=ai_estimate`, `profile=none`, `fallbackReason=no_capable_worker`.
-The reconstruction job currently has no reconstructor configured and explicitly uses Gemini
-with `fallbackReason=reconstruction_failed`; metric reconstruction belongs to phase 4.
-Revisions retain their existing Gemini interpretation flow.
-Generation responses expose nullable `method`, `fallbackReason`, `quality`, `profile` and
-`cloudUrl` (always null until phase 4). `imageCount` counts extracted frames plus uploaded photos. Both are passed to Gemini.
-Heavy torch CPU/CUDA extras are installed only in `infra/Dockerfile.recon` and
-`infra/Dockerfile.recon-cuda`. The lightweight `infra/Dockerfile.frames` serves the `app`
-compose profile. Optional `recon-cpu` and `recon-gpu` compose profiles do not start through
-`pnpm infra:up`. Base workspace installation and tests require no ML extras.
-
-### Metric layout (phase 4)
-
-Capable reconstruction workers use the lazy MapAnything adapter with the Apache checkpoint
-`facebook/map-anything-apache` in a killable subprocess. CPU uses reduced resolution and
-memory-efficient inference; CUDA uses mixed precision. Numpy-only plane RANSAC extracts the
-lowest large floor plane, ceiling and vertical walls. The MVP closes a convex polygon from
-wall half-planes; inconsistent or concave closures fall back to Gemini for review. Opening candidates are enclosed gaps in wall
-point density. This cannot distinguish missing observations from genuine openings reliably.
-Reference checking matches the closest measured dimension in the described category (wall
-length by default; height or door/window width when named). Errors below 10% are accepted,
-10–25% rescale all measured geometry, above 25% use Gemini. Thresholds are environment settings.
-Incomplete layout passes detected height to Gemini as a hint. Successful metric generations
-pause at `awaiting_review`, keep the unchanged RoomSpec contract, persist quality and a reduced
-POINTS GLB at `generations/{id}/cloud.glb`, and presign `cloudUrl` on generation reads.
-Synthetic geometry tests require numpy only; no ML models are downloaded in tests.
-
-### Local objects (phase 5)
-
-`ObjectLabeler.label(frames, categories)` returns normalized xyxy boxes with confidence and
-optional full-frame masks. MapAnything supplies the exact preprocessed image matching each
-depth grid, preventing crop/resize drift. Numpy projects pixels with Z-depth, intrinsics and
-cam-to-world pose, applies the same floor transform and scale as the layout, merges overlapping
-boxes of the same label, and extends each box to the floor. RoomSpec shape is unchanged.
-`labels.json` records measured boxes and labels at `generations/{id}/labels.json`.
-CUDA tries SAM 3 then Qwen for unnamed detections; CPU uses Ollama Qwen by default and may
-try a local Geti Instant Learn SAM3 OpenVINO export with `SAM3_OPENVINO_MODEL_DIR`. SAM adapters
-run in timeout-controlled subprocesses with lazy imports. Ollama defaults to `qwen3-vl:8b`;
-any model containing `-cloud` is rejected. Configure `OLLAMA_URL` to reach the local server
-from the worker (a host Ollama service needs a reachable host address inside Docker).
-If local detection fails, numpy clusters the non-structural cloud into measured boxes and
-Gemini names them with `fallbackReason=labeler_unavailable`. Confidence below
-`LABELER_CONFIDENCE_THRESHOLD` (0.4) triggers Gemini only for those boxes (`low_confidence`).
-A separate names-only port prevents Gemini from modifying geometry. Method remains `metric`.
-If Gemini is unavailable too, measurements remain available for review with `quality.labelWarning`.
-Object labeling emits `labeling` before pausing at `awaiting_review`. Review remains mandatory
-for metric generations. This phase is covered with synthetic projection and fake-port tests.
-The optional CPU OpenVINO runtime can be installed with Docker build argument
-`INSTALL_SAM3_OPENVINO=true`; mount its exported models and set `SAM3_OPENVINO_MODEL_DIR`.
-ML dependencies remain Docker-only and are never required by base workspace sync or tests.

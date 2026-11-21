@@ -12,8 +12,8 @@ async def test_events_round_trip(redis_url: str) -> None:
     bus = RedisEventBus(Redis.from_url(redis_url), poll_interval=1)
     try:
         async with bus.subscribe("generations:x") as subscription:
-            await bus.publish("generations:x", {"status": "building"})
-            assert await subscription.next_event() == {"status": "building"}
+            await bus.publish("generations:x", {"status": "reconstructing"})
+            assert await subscription.next_event() == {"status": "reconstructing"}
             assert await subscription.next_event() is None
     finally:
         await bus.close()

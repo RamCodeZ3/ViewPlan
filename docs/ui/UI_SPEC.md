@@ -480,7 +480,7 @@ Mockup: `mockups/proyectos.png`.
 | Status | Border | Badge | Body | Link to |
 |---|---|---|---|---|
 | `ready` | default | `Lista` (info) | Plan thumbnail; mono facts: dimensions (from spec) | Editor |
-| `generating` | warn | current generation step label (progress) | Indeterminate orange bar; `Blender está generando el modelo 3D.` (text per step) | Generate |
+| `generating` | warn | current generation step label (progress) | Indeterminate orange bar; `Se está procesando la sala.` (text per step) | Generate |
 | `failed` | danger | `Falló` (danger) | Error message, `Reintentar →` in red | Generate |
 | `draft` | default | `Borrador` (neutral) | `Sube fotos y una medida de referencia para generar la sala.` | Generate |
 

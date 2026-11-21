@@ -71,8 +71,7 @@ security-cam-sim/
 │   ├── api-client/
 │   ├── scene-engine/
 │   ├── room-geometry/
-│   ├── room-spec/
-│   └── shared-config/
+│   └── room-spec/
 ├── assets/
 │   └── catalog/
 ├── infra/

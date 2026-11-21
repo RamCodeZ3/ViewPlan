@@ -67,8 +67,9 @@ class Settings(BaseSettings):
     recon_scale_reject: float = Field(default=0.25, gt=0, lt=1)
 
     max_video_bytes: int = Field(default=150 * 1024 * 1024, ge=1)
-    video_max_seconds: float = Field(default=30, gt=0)
+    video_max_seconds: float = Field(default=90, gt=0)
     video_sample_fps: float = Field(default=2, gt=0)
+    video_max_samples: int = Field(default=60, ge=8)
     video_blur_threshold: float = Field(default=100, ge=0)
     video_frame_count: int = Field(default=12, ge=8)
     video_timeout_seconds: float = Field(default=180, gt=0)

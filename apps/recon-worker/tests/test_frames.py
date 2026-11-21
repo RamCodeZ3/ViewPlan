@@ -11,6 +11,7 @@ from frames import (
     FrameExtractionFailed,
     extract_frames,
     laplacian_variance,
+    sample_fps,
     select_frames,
     sharpness,
 )
@@ -36,6 +37,13 @@ def test_sharpness_does_not_depend_on_resolution() -> None:
     assert sharpness(large.resize((1920, 1440), Image.Resampling.NEAREST)) == pytest.approx(
         sharpness(large.resize((640, 480), Image.Resampling.NEAREST)), rel=0.05
     )
+
+
+def test_long_videos_spread_the_same_number_of_samples() -> None:
+    settings = WorkerSettings(video_sample_fps=2, video_max_samples=60)
+    assert sample_fps(20, settings) == 2
+    assert sample_fps(30, settings) == 2
+    assert sample_fps(90, settings) == pytest.approx(60 / 90)
 
 
 @pytest.fixture
@@ -69,6 +77,11 @@ async def test_extract_video(video: bytes) -> None:
     frames = await extract_frames(video, WorkerSettings(video_blur_threshold=0))
     assert len(frames) == 10
     assert all(frame.startswith(b"\xff\xd8") for frame in frames)
+
+
+async def test_long_video_samples_across_its_whole_length(video: bytes) -> None:
+    settings = WorkerSettings(video_blur_threshold=0, video_max_samples=8, video_frame_count=12)
+    assert len(await extract_frames(video, settings)) == 8
 
 
 async def test_duration_and_invalid_video(video: bytes) -> None:

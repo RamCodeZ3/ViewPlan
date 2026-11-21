@@ -8,6 +8,7 @@ import { Alert, Button, Checkbox, PanelTitle, TextField } from "@/shared/ui";
 import { generationCopy } from "../copy";
 import {
   isFormReady,
+  isSpreadVideo,
   MAX_IMAGES,
   MAX_VIDEO_SECONDS,
   referenceMetersValue,
@@ -48,8 +49,7 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
     dispatch({ type: "videoChanged", file });
     if (!file) return;
     void readVideoDuration(file).then((seconds) => {
-      if (seconds !== null && seconds > MAX_VIDEO_SECONDS)
-        dispatch({ type: "videoTooLong", file, seconds });
+      if (seconds !== null) dispatch({ type: "videoDurationRead", file, seconds });
     });
   };
 
@@ -108,6 +108,11 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
             <button type="button" onClick={() => dispatch({ type: "videoChanged", file: null })}>
               {copy.removeVideo}
             </button>
+          </span>
+        )}
+        {isSpreadVideo(state) && (
+          <span role="status" className="text-warn-text">
+            {copy.videoSpread(state.videoSeconds ?? 0)}
           </span>
         )}
       </label>

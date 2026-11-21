@@ -34,6 +34,10 @@ def sharpness(image: Image.Image) -> float:
     return laplacian_variance(np.asarray(gray, dtype=np.float64))
 
 
+def sample_fps(duration: float, settings: WorkerSettings) -> float:
+    return min(settings.video_sample_fps, settings.video_max_samples / duration)
+
+
 def select_frames(scores: list[float], count: int, threshold: float) -> list[int]:
     sharp = [
         index for index, score in enumerate(scores) if math.isfinite(score) and score >= threshold
@@ -137,7 +141,7 @@ async def extract_frames(data: bytes, settings: WorkerSettings) -> list[bytes]:
                     "-i",
                     str(transcoded),
                     "-vf",
-                    f"fps={settings.video_sample_fps}",
+                    f"fps={sample_fps(duration, settings):g}",
                     "-threads",
                     "1",
                     str(root / "%03d.jpg"),

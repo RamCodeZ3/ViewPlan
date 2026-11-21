@@ -14,15 +14,17 @@ export const generationCopy = {
   },
   input: {
     title: "Entrada",
-    video: "Video de la habitación (mp4, mov o webm; hasta 150 MB y 30 s)",
+    video: "Video de la habitación (mp4, mov o webm; hasta 150 MB y 90 s)",
     removeVideo: "Quitar video",
     videoIssue: {
       format: (name: string) => `${name}: formato no admitido. Usa un video mp4, mov o webm.`,
       size: (name: string, mb: number) =>
         `${name} pesa ${mb} MB y el máximo es 150 MB. Graba en 1080p en lugar de 4K o recórtalo.`,
       duration: (name: string, seconds: number) =>
-        `${name} dura ${seconds} s y el máximo es 30 s. Recórtalo o graba un recorrido más corto.`,
+        `${name} dura ${seconds} s y el máximo es 90 s. Recórtalo o graba un recorrido más corto.`,
     },
+    videoSpread: (seconds: number) =>
+      `El video dura ${seconds} s: se tomarán frames repartidos por todo el recorrido.`,
     captureGuide: [
       "Recorre la habitación despacio durante 20 a 30 s con la luz encendida.",
       "Empieza y termina en la puerta y pasa por las cuatro esquinas.",

@@ -12,7 +12,8 @@ export const ACCEPTED_IMAGES = [
   "image/heif",
 ];
 export const MAX_VIDEO_BYTES = 150 * 1024 * 1024;
-export const MAX_VIDEO_SECONDS = 30;
+export const MAX_VIDEO_SECONDS = 90;
+export const SPREAD_VIDEO_SECONDS = 30;
 const VIDEO_TYPES_BY_EXTENSION: Record<string, string> = {
   mp4: "video/mp4",
   mov: "video/quicktime",
@@ -30,6 +31,7 @@ export interface VideoIssue {
 export interface GenerationFormState {
   images: File[];
   video: File | null;
+  videoSeconds: number | null;
   videoIssue: VideoIssue | null;
   referenceDescription: string;
   referenceMeters: string;
@@ -40,7 +42,7 @@ export interface GenerationFormState {
 
 type Action =
   | { type: "videoChanged"; file: File | null }
-  | { type: "videoTooLong"; file: File; seconds: number }
+  | { type: "videoDurationRead"; file: File; seconds: number }
   | { type: "imagesAdded"; files: File[] }
   | { type: "imageRemoved"; index: number }
   | {
@@ -53,6 +55,7 @@ type Action =
 export const initialFormState: GenerationFormState = {
   images: [],
   video: null,
+  videoSeconds: null,
   videoIssue: null,
   referenceDescription: "",
   referenceMeters: "",
@@ -82,7 +85,7 @@ export function formReducer(state: GenerationFormState, action: Action): Generat
   switch (action.type) {
     case "videoChanged": {
       const file = action.file;
-      if (!file) return { ...state, video: null, videoIssue: null };
+      if (!file) return { ...state, video: null, videoSeconds: null, videoIssue: null };
       const type = videoContentType(file);
       const reject = (reason: VideoIssue["reason"]) => ({
         ...state,
@@ -90,19 +93,22 @@ export function formReducer(state: GenerationFormState, action: Action): Generat
       });
       if (!type) return reject("format");
       if (file.size > MAX_VIDEO_BYTES) return reject("size");
-      return { ...state, video: withVideoType(file, type), videoIssue: null };
+      return { ...state, video: withVideoType(file, type), videoSeconds: null, videoIssue: null };
     }
-    case "videoTooLong": {
+    case "videoDurationRead": {
       if (state.video?.name !== action.file.name || state.video.size !== action.file.size)
         return state;
+      const seconds = Math.round(action.seconds);
+      if (action.seconds <= MAX_VIDEO_SECONDS) return { ...state, videoSeconds: seconds };
       return {
         ...state,
         video: null,
+        videoSeconds: null,
         videoIssue: {
           name: action.file.name,
           reason: "duration",
           sizeMb: sizeMb(action.file),
-          seconds: Math.round(action.seconds),
+          seconds,
         },
       };
     }
@@ -131,6 +137,10 @@ export function formReducer(state: GenerationFormState, action: Action): Generat
 export function referenceMetersValue(text: string): number | null {
   const value = parseDecimal(text);
   return value !== null && value > 0 && value <= 100 ? value : null;
+}
+
+export function isSpreadVideo(state: GenerationFormState): boolean {
+  return state.video !== null && (state.videoSeconds ?? 0) > SPREAD_VIDEO_SECONDS;
 }
 
 export function isFormReady(state: GenerationFormState): boolean {

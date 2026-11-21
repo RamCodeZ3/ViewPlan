@@ -1,4 +1,5 @@
 import importlib
+import importlib.util
 import os
 import subprocess
 from contextlib import suppress
@@ -17,11 +18,14 @@ class HardwareFacts:
     ram_gb: float
     cores: int
     avx2: bool
+    runtime: bool = True
 
 
 def select_profile(facts: HardwareFacts, settings: WorkerSettings) -> Profile:
     if settings.recon_profile != "auto":
         return settings.recon_profile
+    if not facts.runtime:
+        return "none"
     if facts.cuda:
         return "cuda"
     if (
@@ -51,6 +55,13 @@ def _cuda_available() -> bool:
             return False
 
 
+RECONSTRUCTION_MODULES = ("torch", "mapanything")
+
+
+def _reconstruction_runtime() -> bool:
+    return all(importlib.util.find_spec(module) is not None for module in RECONSTRUCTION_MODULES)
+
+
 def detect_hardware() -> HardwareFacts:
     ram = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
     for limit_path in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
@@ -61,7 +72,11 @@ def detect_hardware() -> HardwareFacts:
     except OSError:
         cpuinfo = ""
     return HardwareFacts(
-        _cuda_available(), ram / 1024**3, os.cpu_count() or 1, "avx2" in cpuinfo.split()
+        _cuda_available(),
+        ram / 1024**3,
+        os.cpu_count() or 1,
+        "avx2" in cpuinfo.split(),
+        _reconstruction_runtime(),
     )
 
 

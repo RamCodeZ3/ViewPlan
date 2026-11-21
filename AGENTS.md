@@ -340,7 +340,9 @@ Run `pnpm --filter @sim/recon-worker start` (the Python launcher), which always 
 `frames` and additionally consumes `recon:cpu` or `recon:cuda` for a capable profile.
 `RECON_PROFILE=auto|none|cpu|cuda` overrides automatic selection. Automatic CUDA detection
 uses an optional, lazily imported torch, then nvidia-smi if torch cannot be imported.
-Without CUDA, CPU requires AVX2 and `RECON_MIN_RAM_GB` (16) and `RECON_MIN_CORES` (1).
+Automatic selection requires the reconstruction runtime (`torch` and `mapanything` importable);
+without it the profile is `none`. Without CUDA, CPU requires AVX2 and `RECON_MIN_RAM_GB` (16)
+and `RECON_MIN_CORES` (1).
 RAM detection respects Linux container memory limits. Frame defaults are configurable through
 `RECON_FRAMES_NONE=12`, `RECON_FRAMES_CPU=10` and `RECON_FRAMES_CUDA=24`.
 Capable consumers publish `recon:workers:{id}` with `RECON_HEARTBEAT_TTL_SECONDS` (60),

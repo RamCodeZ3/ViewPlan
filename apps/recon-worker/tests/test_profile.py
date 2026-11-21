@@ -13,6 +13,8 @@ from routing import choose_route
         (HardwareFacts(False, 15.9, 8, True), "none"),
         (HardwareFacts(False, 16, 4, True), "cpu"),
         (HardwareFacts(True, 8, 4, False), "cuda"),
+        (HardwareFacts(False, 32, 8, True, runtime=False), "none"),
+        (HardwareFacts(True, 32, 8, True, runtime=False), "none"),
     ],
 )
 def test_profile_table(facts: HardwareFacts, expected: str) -> None:

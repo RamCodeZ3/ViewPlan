@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator
@@ -20,13 +21,17 @@ class RedisSubscription:
         self._poll_interval = poll_interval
 
     async def next_event(self) -> EventPayload | None:
-        message = await self._pubsub.get_message(
-            ignore_subscribe_messages=True, timeout=self._poll_interval
-        )
-        if message is None:
-            return None
-        data = json.loads(message["data"])
-        return data if isinstance(data, dict) else None
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self._poll_interval
+        # Skipped subscribe confirmations also return None, so keep waiting until the deadline.
+        while (remaining := deadline - loop.time()) > 0:
+            message = await self._pubsub.get_message(
+                ignore_subscribe_messages=True, timeout=remaining
+            )
+            if message is not None:
+                data = json.loads(message["data"])
+                return data if isinstance(data, dict) else None
+        return None
 
 
 class RedisEventBus:

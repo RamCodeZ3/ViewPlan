@@ -6,8 +6,9 @@ requires-python = ">=3.12,<3.13"
 dependencies = ["sim-api", "arq>=0.26,<1", "numpy>=2,<3", "pillow>=11,<13"]
 
 [project.optional-dependencies]
-cpu = ["torch>=2.5,<3"]
-cuda = ["torch>=2.5,<3"]
+# torchvision and torchaudio come from the same index as torch so map-anything gets matching builds.
+cpu = ["torch>=2.5,<3", "torchvision", "torchaudio"]
+cuda = ["torch>=2.5,<3", "torchvision", "torchaudio"]
 
 [tool.uv]
 conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
@@ -16,6 +17,14 @@ package = false
 [tool.uv.sources]
 sim-api = { workspace = true }
 torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cuda", extra = "cuda" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cuda", extra = "cuda" },
+]
+torchaudio = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pytorch-cuda", extra = "cuda" },
 ]

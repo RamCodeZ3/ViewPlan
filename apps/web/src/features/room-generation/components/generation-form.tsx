@@ -9,14 +9,24 @@ import { generationCopy } from "../copy";
 import {
   isFormReady,
   MAX_IMAGES,
+  MAX_VIDEO_SECONDS,
   referenceMetersValue,
   useGenerationForm,
+  type VideoIssue,
 } from "../hooks/use-generation-form";
 import type { StartGenerationArgs } from "../services/generation-api";
 import { parseSpec, validateSpec } from "../services/validate-spec";
+import { readVideoDuration } from "../services/video-duration";
 import { PhotoGrid } from "./photo-grid";
 
 const copy = generationCopy.input;
+
+function videoIssueText(issue: VideoIssue): string {
+  if (issue.reason === "size") return copy.videoIssue.size(issue.name, issue.sizeMb);
+  if (issue.reason === "duration")
+    return copy.videoIssue.duration(issue.name, issue.seconds ?? MAX_VIDEO_SECONDS);
+  return copy.videoIssue.format(issue.name);
+}
 
 export interface GenerationFormProps {
   hasGeneration: boolean;
@@ -33,6 +43,15 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
     metersTouched && referenceMetersValue(state.referenceMeters) === null
       ? copy.referenceMetersError
       : undefined;
+
+  const selectVideo = (file: File | null) => {
+    dispatch({ type: "videoChanged", file });
+    if (!file) return;
+    void readVideoDuration(file).then((seconds) => {
+      if (seconds !== null && seconds > MAX_VIDEO_SECONDS)
+        dispatch({ type: "videoTooLong", file, seconds });
+    });
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -74,10 +93,15 @@ export function GenerationForm({ hasGeneration, submitting, onSubmit }: Generati
           accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
           disabled={submitting}
           onChange={(event) => {
-            dispatch({ type: "videoChanged", file: event.target.files?.[0] ?? null });
+            selectVideo(event.target.files?.[0] ?? null);
             event.target.value = "";
           }}
         />
+        {state.videoIssue && (
+          <span role="alert" className="text-danger-text">
+            {videoIssueText(state.videoIssue)}
+          </span>
+        )}
         {state.video && (
           <span>
             {state.video.name}{" "}

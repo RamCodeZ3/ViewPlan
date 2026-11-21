@@ -16,6 +16,13 @@ export const generationCopy = {
     title: "Entrada",
     video: "Video de la habitación (mp4, mov o webm; hasta 150 MB y 30 s)",
     removeVideo: "Quitar video",
+    videoIssue: {
+      format: (name: string) => `${name}: formato no admitido. Usa un video mp4, mov o webm.`,
+      size: (name: string, mb: number) =>
+        `${name} pesa ${mb} MB y el máximo es 150 MB. Graba en 1080p en lugar de 4K o recórtalo.`,
+      duration: (name: string, seconds: number) =>
+        `${name} dura ${seconds} s y el máximo es 30 s. Recórtalo o graba un recorrido más corto.`,
+    },
     captureGuide: [
       "Recorre la habitación despacio durante 20 a 30 s con la luz encendida.",
       "Empieza y termina en la puerta y pasa por las cuatro esquinas.",
@@ -57,6 +64,8 @@ export const generationCopy = {
   retry: "Reintentar",
   openEditor: "Abrir en el editor",
   startFailed: "No se pudo iniciar la generación.",
+  startFailedUnreachable:
+    "No se pudo conectar con el servidor. Comprueba que la API está en marcha.",
   roomGenerating: "Esta sala tiene una generación en curso.",
   review: {
     title: "Revisión del RoomSpec",

@@ -55,6 +55,18 @@ describe("GenerationForm", () => {
     );
   });
 
+  it("explains why a video is rejected next to the video field", async () => {
+    renderForm();
+    const videoInput = screen.getByLabelText(/Video de la habitación/);
+    const big = new File(["x"], "sala-4k.mp4", { type: "video/mp4" });
+    Object.defineProperty(big, "size", { value: 300 * 1024 * 1024 });
+    await userEvent.upload(videoInput, big);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "sala-4k.mp4 pesa 300 MB y el máximo es 150 MB.",
+    );
+  });
+
   it("explains why a RoomSpec file is rejected", async () => {
     const { onSubmit } = renderForm();
     const broken = { ...rectangular, openings: [{ ...rectangular.openings[0], wall: "w9" }] };

@@ -27,6 +27,7 @@ import {
   type StartGenerationArgs,
 } from "../services/generation-api";
 import { failedStep, generationSteps } from "../services/generation-steps";
+import { startErrorDetail } from "../services/start-error";
 import { GenerationForm } from "./generation-form";
 import { ReviewPanel } from "./review-panel";
 
@@ -108,7 +109,7 @@ export function GenerateScreen({ projectId, roomId }: GenerateScreenProps) {
               submitting={starting.isLoading}
               onSubmit={(args) => void submit(args)}
             />
-            {starting.isError && <Alert tone="danger" title={copy.startFailed} />}
+            {starting.isError && <StartFailedAlert error={starting.error} />}
           </div>
           {current && status && (
             <div className="flex min-w-0 flex-[2_1_560px] flex-col gap-5">
@@ -171,5 +172,15 @@ export function GenerateScreen({ projectId, roomId }: GenerateScreenProps) {
         </div>
       </main>
     </>
+  );
+}
+
+function StartFailedAlert({ error }: { error: unknown }) {
+  const detail = startErrorDetail(error);
+  return (
+    <Alert tone="danger" title={copy.startFailed}>
+      {detail?.kind === "unreachable" && copy.startFailedUnreachable}
+      {detail?.kind === "api" && detail.message}
+    </Alert>
   );
 }

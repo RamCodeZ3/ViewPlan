@@ -5,6 +5,7 @@ import {
   initialFormState,
   isFormReady,
   MAX_IMAGES,
+  MAX_VIDEO_BYTES,
   referenceMetersValue,
 } from "./use-generation-form";
 
@@ -69,6 +70,51 @@ it("accepts a video as an alternative to photos", () => {
     formReducer(state, {
       type: "videoChanged",
       file: new File(["x"], "bad.avi", { type: "video/avi" }),
-    }).rejected,
-  ).toEqual(["bad.avi"]);
+    }).videoIssue,
+  ).toEqual({ name: "bad.avi", reason: "format", sizeMb: 0 });
+});
+
+it.each([
+  ["ROOM.MOV", "", "video/quicktime"],
+  ["room.mp4", "application/octet-stream", "video/mp4"],
+  ["room.webm", "video/webm", "video/webm"],
+])("labels %s (%s) as %s", async (name, type, expected) => {
+  const state = formReducer(initialFormState, {
+    type: "videoChanged",
+    file: new File(["video"], name, { type }),
+  });
+  expect(state.videoIssue).toBeNull();
+  expect(state.video?.name).toBe(name);
+  expect(state.video?.type).toBe(expected);
+  expect(await state.video?.text()).toBe("video");
+});
+
+it("rejects videos over the size limit and clears a removed video", () => {
+  const big = new File(["x"], "big.mp4", { type: "video/mp4" });
+  Object.defineProperty(big, "size", { value: MAX_VIDEO_BYTES + 1 });
+  expect(formReducer(initialFormState, { type: "videoChanged", file: big }).videoIssue).toEqual({
+    name: "big.mp4",
+    reason: "size",
+    sizeMb: 150,
+  });
+  const video = new File(["v"], "room.mp4", { type: "video/mp4" });
+  const withVideo = formReducer(initialFormState, { type: "videoChanged", file: video });
+  expect(formReducer(withVideo, { type: "videoChanged", file: null }).video).toBeNull();
+});
+
+it("drops a video that turns out to be too long, unless it was already replaced", () => {
+  const long = new File(["v"], "long.mp4", { type: "video/mp4" });
+  const withLong = formReducer(initialFormState, { type: "videoChanged", file: long });
+  const rejected = formReducer(withLong, { type: "videoTooLong", file: long, seconds: 47.6 });
+  expect(rejected.video).toBeNull();
+  expect(rejected.videoIssue).toEqual({
+    name: "long.mp4",
+    reason: "duration",
+    sizeMb: 0,
+    seconds: 48,
+  });
+
+  const short = new File(["v"], "short.mp4", { type: "video/mp4" });
+  const replaced = formReducer(withLong, { type: "videoChanged", file: short });
+  expect(formReducer(replaced, { type: "videoTooLong", file: long, seconds: 47.6 })).toBe(replaced);
 });

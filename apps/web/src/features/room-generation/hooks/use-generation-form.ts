@@ -11,10 +11,26 @@ export const ACCEPTED_IMAGES = [
   "image/heic",
   "image/heif",
 ];
+export const MAX_VIDEO_BYTES = 150 * 1024 * 1024;
+export const MAX_VIDEO_SECONDS = 30;
+const VIDEO_TYPES_BY_EXTENSION: Record<string, string> = {
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+};
+const ACCEPTED_VIDEOS = Object.values(VIDEO_TYPES_BY_EXTENSION);
+
+export interface VideoIssue {
+  name: string;
+  reason: "format" | "size" | "duration";
+  sizeMb: number;
+  seconds?: number;
+}
 
 export interface GenerationFormState {
   images: File[];
   video: File | null;
+  videoIssue: VideoIssue | null;
   referenceDescription: string;
   referenceMeters: string;
   prompt: string;
@@ -24,6 +40,7 @@ export interface GenerationFormState {
 
 type Action =
   | { type: "videoChanged"; file: File | null }
+  | { type: "videoTooLong"; file: File; seconds: number }
   | { type: "imagesAdded"; files: File[] }
   | { type: "imageRemoved"; index: number }
   | {
@@ -36,12 +53,27 @@ type Action =
 export const initialFormState: GenerationFormState = {
   images: [],
   video: null,
+  videoIssue: null,
   referenceDescription: "",
   referenceMeters: "",
   prompt: "",
   review: true,
   rejected: [],
 };
+
+// Browsers report an empty or generic type for some phone videos (for example .MOV on Linux),
+// so the extension decides and the file is re-labelled with the type the API accepts.
+export function videoContentType(file: File): string | null {
+  if (ACCEPTED_VIDEOS.includes(file.type)) return file.type;
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return VIDEO_TYPES_BY_EXTENSION[extension] ?? null;
+}
+
+function withVideoType(file: File, type: string): File {
+  return file.type === type ? file : new File([file], file.name, { type });
+}
+
+const sizeMb = (file: File) => Math.round(file.size / (1024 * 1024));
 
 const isImage = (file: File) =>
   ACCEPTED_IMAGES.includes(file.type) || /\.(heic|heif)$/i.test(file.name);
@@ -50,13 +82,29 @@ export function formReducer(state: GenerationFormState, action: Action): Generat
   switch (action.type) {
     case "videoChanged": {
       const file = action.file;
-      if (
-        file &&
-        (!["video/mp4", "video/quicktime", "video/webm"].includes(file.type) ||
-          file.size > 150 * 1024 * 1024)
-      )
-        return { ...state, rejected: [file.name] };
-      return { ...state, video: file, rejected: [] };
+      if (!file) return { ...state, video: null, videoIssue: null };
+      const type = videoContentType(file);
+      const reject = (reason: VideoIssue["reason"]) => ({
+        ...state,
+        videoIssue: { name: file.name, reason, sizeMb: sizeMb(file) },
+      });
+      if (!type) return reject("format");
+      if (file.size > MAX_VIDEO_BYTES) return reject("size");
+      return { ...state, video: withVideoType(file, type), videoIssue: null };
+    }
+    case "videoTooLong": {
+      if (state.video?.name !== action.file.name || state.video.size !== action.file.size)
+        return state;
+      return {
+        ...state,
+        video: null,
+        videoIssue: {
+          name: action.file.name,
+          reason: "duration",
+          sizeMb: sizeMb(action.file),
+          seconds: Math.round(action.seconds),
+        },
+      };
     }
     case "imagesAdded": {
       const accepted = action.files.filter((file) => isImage(file) && file.size <= MAX_IMAGE_BYTES);

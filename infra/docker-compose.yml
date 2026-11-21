@@ -67,6 +67,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://sim:sim@postgres:5432/sim
       REDIS_URL: redis://redis:6379/0
       S3_ENDPOINT_URL: http://minio:9000
+      OLLAMA_URL: http://host.docker.internal:11434
       RECON_PROFILE: none
     depends_on:
       postgres:
@@ -78,6 +79,9 @@ services:
 
   recon-cpu:
     profiles: ["recon-cpu"]
+    # Reaches an Ollama server on the host; Podman resolves this name natively.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     build:
       context: ..
       dockerfile: infra/Dockerfile.recon
@@ -87,6 +91,8 @@ services:
     environment:
       <<: *worker-environment
       RECON_PROFILE: cpu
+    volumes:
+      - model-cache:/root/.cache
     depends_on:
       postgres:
         condition: service_healthy
@@ -97,6 +103,9 @@ services:
 
   recon-gpu:
     profiles: ["recon-gpu"]
+    # Reaches an Ollama server on the host; Podman resolves this name natively.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     build:
       context: ..
       dockerfile: infra/Dockerfile.recon-cuda
@@ -106,6 +115,8 @@ services:
     environment:
       <<: *worker-environment
       RECON_PROFILE: cuda
+    volumes:
+      - model-cache:/root/.cache
     gpus: all
     depends_on:
       postgres:
@@ -118,3 +129,4 @@ services:
 volumes:
   postgres-data:
   minio-data:
+  model-cache:

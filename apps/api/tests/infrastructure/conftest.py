@@ -7,6 +7,9 @@ import pytest
 
 pytestmark = pytest.mark.integration
 
+# Matches infra/docker-compose.yml; minio/minio is no longer published on Docker Hub.
+MINIO_IMAGE = "docker.io/pgsty/minio:RELEASE.2026-08-04T00-00-00Z"
+
 
 def _start(make: Callable[[], Any]) -> Any:
     try:
@@ -21,7 +24,7 @@ def _start(make: Callable[[], Any]) -> Any:
 def redis_url() -> Iterator[str]:
     from testcontainers.redis import RedisContainer
 
-    container = _start(lambda: RedisContainer("redis:7"))
+    container = _start(lambda: RedisContainer("docker.io/library/redis:7"))
     try:
         host = container.get_container_host_ip()
         yield f"redis://{host}:{container.get_exposed_port(6379)}/0"
@@ -33,7 +36,9 @@ def redis_url() -> Iterator[str]:
 def minio_endpoint() -> Iterator[str]:
     from testcontainers.minio import MinioContainer
 
-    container = _start(lambda: MinioContainer(access_key="sim", secret_key="simsimsim"))
+    container = _start(
+        lambda: MinioContainer(image=MINIO_IMAGE, access_key="sim", secret_key="simsimsim")
+    )
     try:
         host = container.get_container_host_ip()
         yield f"http://{host}:{container.get_exposed_port(9000)}"

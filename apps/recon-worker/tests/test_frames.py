@@ -4,9 +4,16 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from config import WorkerSettings
-from frames import FrameExtractionFailed, extract_frames, laplacian_variance, select_frames
+from frames import (
+    FrameExtractionFailed,
+    extract_frames,
+    laplacian_variance,
+    select_frames,
+    sharpness,
+)
 
 
 def test_blur_and_spread() -> None:
@@ -17,6 +24,18 @@ def test_blur_and_spread() -> None:
     assert select_frames([0, 200] * 8, 12, 100) == list(range(1, 16, 2))
     with pytest.raises(FrameExtractionFailed, match="8 sharp"):
         select_frames([200] * 7, 12, 100)
+
+
+def test_sharpness_does_not_depend_on_resolution() -> None:
+    checker = (np.indices((60, 80)).sum(axis=0) // 4 % 2 * 255).astype(np.uint8)
+    small = Image.fromarray(checker)
+    large = small.resize((small.width * 3, small.height * 3), Image.Resampling.NEAREST)
+    assert laplacian_variance(np.asarray(large, dtype=np.float64)) < laplacian_variance(
+        np.asarray(small, dtype=np.float64)
+    )
+    assert sharpness(large.resize((1920, 1440), Image.Resampling.NEAREST)) == pytest.approx(
+        sharpness(large.resize((640, 480), Image.Resampling.NEAREST)), rel=0.05
+    )
 
 
 @pytest.fixture

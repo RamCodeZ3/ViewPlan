@@ -308,7 +308,7 @@ current spec and preserves unchanged ids, scale and origin; revisions do not pau
 reference fields and cannot be combined with `spec`. Videos are stored at
 `generations/{id}/video.mp4`. The `frames` queue runs extraction in `apps/recon-worker`:
 ffprobe validates duration (default 30 s), ffmpeg limits resolution to 1080p and samples at
-2 fps, numpy filters by Laplacian variance, and evenly spread sharp frames are stored at
+2 fps, numpy filters by Laplacian variance measured at a 640 px long side, and evenly spread sharp frames are stored at
 `generations/{id}/frames/{n}.jpg`. Fewer than eight sharp frames fails with a readable error.
 Frames sent to Gemini leave for Google,
 as disclosed in the upload form. Video limits, sharpness threshold and frame count are

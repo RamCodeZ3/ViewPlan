@@ -9,6 +9,9 @@ from PIL import Image
 
 from config import WorkerSettings
 
+# Laplacian variance falls as resolution grows, so frames are scored at one fixed size.
+SHARPNESS_LONG_SIDE = 640
+
 
 class FrameExtractionFailed(RuntimeError):
     pass
@@ -20,6 +23,15 @@ def laplacian_variance(gray: NDArray[np.float64]) -> float:
     center = gray[1:-1, 1:-1]
     laplacian = gray[:-2, 1:-1] + gray[2:, 1:-1] + gray[1:-1, :-2] + gray[1:-1, 2:] - 4 * center
     return float(laplacian.var())
+
+
+def sharpness(image: Image.Image) -> float:
+    gray = image.convert("L")
+    scale = SHARPNESS_LONG_SIDE / max(gray.size)
+    if scale < 1:
+        size = (max(1, round(gray.width * scale)), max(1, round(gray.height * scale)))
+        gray = gray.resize(size, Image.Resampling.BOX)
+    return laplacian_variance(np.asarray(gray, dtype=np.float64))
 
 
 def select_frames(scores: list[float], count: int, threshold: float) -> list[int]:
@@ -57,7 +69,7 @@ def _choose(root: Path, settings: WorkerSettings) -> list[bytes]:
     scores = []
     for path in paths:
         with Image.open(path) as image:
-            scores.append(laplacian_variance(np.asarray(image.convert("L"), dtype=np.float64)))
+            scores.append(sharpness(image))
     return [
         paths[index].read_bytes()
         for index in select_frames(

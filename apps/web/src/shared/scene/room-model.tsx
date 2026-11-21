@@ -48,13 +48,21 @@ export function surfaceIdOf(object: Object3D): string | null {
   return null;
 }
 
-function styleRoom(root: Object3D) {
+const cloudWall = new MeshStandardMaterial({
+  color: sceneColors.wallInner,
+  roughness: 0.9,
+  transparent: true,
+  opacity: 0.45,
+  depthWrite: false,
+});
+
+function styleRoom(root: Object3D, showCloud: boolean) {
   root.traverse((child) => {
     if (!(child instanceof Mesh)) return;
     const tag = surfaceTag(child);
     const original = Array.isArray(child.material) ? child.material : [child.material];
     original.forEach((material) => material.dispose());
-    child.material = materials[tag];
+    child.material = tag === "wall" && showCloud ? cloudWall : materials[tag];
     child.castShadow = false;
     child.receiveShadow = false;
     if (tag === "wall" || tag === "object") {
@@ -84,14 +92,15 @@ export interface RoomModelProps {
   /** Hides walls and ceiling seen from behind so the overview camera sees inside. */
   surfaces?: readonly MountSurface[];
   onLoaded?: () => void;
+  showCloud?: boolean;
 }
 
-export function RoomModel({ spec, surfaces, onLoaded }: RoomModelProps) {
+export function RoomModel({ spec, surfaces, onLoaded, showCloud = false }: RoomModelProps) {
   const room = useMemo(() => {
     const built = buildRoom(spec);
-    styleRoom(built);
+    styleRoom(built, showCloud);
     return built;
-  }, [spec]);
+  }, [spec, showCloud]);
 
   useEffect(
     () => () => {

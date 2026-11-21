@@ -3,7 +3,9 @@
 import type { Opening, RoomObject, RoomSpec, Wall } from "@sim/api-client";
 
 import { formatNumber } from "@/shared/lib/format";
-import { DataTable, MeasureField } from "@/shared/ui";
+import { DataTable } from "@/shared/ui";
+
+import { LiveMeasureField } from "./live-measure-field";
 
 import { generationCopy } from "../copy";
 import type { SpecIssue } from "../services/validate-spec";
@@ -36,7 +38,7 @@ function Cell({
   if (readOnly) return <>{formatNumber(value, unit === "m" ? 2 : 0)}</>;
   return (
     <div className="w-18">
-      <MeasureField
+      <LiveMeasureField
         label={label}
         unit={unit}
         value={value}

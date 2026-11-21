@@ -14,6 +14,15 @@ export const generationCopy = {
   },
   input: {
     title: "Entrada",
+    video: "Video de la habitación (mp4, mov o webm; hasta 150 MB y 30 s)",
+    removeVideo: "Quitar video",
+    captureGuide: [
+      "Recorre la habitación despacio durante 20 a 30 s con la luz encendida.",
+      "Empieza y termina en la puerta y pasa por las cuatro esquinas.",
+      "Mantén el teléfono a la altura del pecho y evita giros rápidos.",
+      "Mide con cinta una pared o puerta e indica la medida.",
+      "Cuando se usa Gemini, los frames seleccionados se envían a Google.",
+    ],
     photos: (count: number) => `Fotos de la sala · ${count}`,
     addPhoto: "Agregar",
     removePhoto: (name: string) => `Quitar ${name}`,
@@ -36,7 +45,10 @@ export const generationCopy = {
     specFile: "Archivo RoomSpec",
   },
   steps: {
-    queued: { title: "En cola", caption: "Fotos subidas" },
+    queued: { title: "En cola", caption: "Archivos subidos" },
+    extracting: "Extrayendo frames del video",
+    reconstructing: "Reconstruyendo la sala",
+    labeling: "Identificando objetos",
     interpreting: { title: "Interpretando", caption: "IA → RoomSpec" },
     awaiting_review: { title: "En revisión", caption: "Tú confirmas" },
     completed: { title: "Completado", caption: "Listo en el editor" },
@@ -48,6 +60,20 @@ export const generationCopy = {
   roomGenerating: "Esta sala tiene una generación en curso.",
   review: {
     title: "Revisión del RoomSpec",
+    method: { metric: "Medido", ai_estimate: "Estimado por IA" },
+    reasons: {
+      no_capable_worker: "No hay un procesador disponible para la reconstrucción métrica.",
+      reconstruction_failed: "La reconstrucción métrica falló y se usó una estimación.",
+      layout_incomplete: "La geometría detectada estaba incompleta y se usó una estimación.",
+      scale_mismatch: "La escala no coincidió con la referencia y se usó una estimación.",
+      labeler_unavailable: "No estuvo disponible la identificación de objetos.",
+      low_confidence: "La detección tuvo baja confianza; revisa el resultado.",
+    },
+    qualityTitle: "Revisa la calidad de la reconstrucción",
+    rescaled: "La sala se ajustó a la medida de referencia.",
+    scaleError: (value: number) => `Error de referencia: ${(value * 100).toFixed(1)} %.`,
+    cloudToggle: "Mostrar nube de puntos",
+    cloudError: "No se pudo cargar la nube de puntos.",
     modes: { form: "Formulario", json: "JSON" },
     modeLabel: "Modo de edición",
     errors: (count: number) =>

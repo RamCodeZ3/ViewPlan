@@ -42,6 +42,8 @@ export const sceneColors = {
   waypoint: 0xffc27d,
 } as const;
 
+export const scenePointSize = { cloud: 0.025 } as const;
+
 export const sceneOpacity = {
   floorGrid: 0.06,
   frustumFill: 0.16,

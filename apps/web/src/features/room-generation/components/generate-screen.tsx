@@ -115,7 +115,11 @@ export function GenerateScreen({ projectId, roomId }: GenerateScreenProps) {
               <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5">
                 <Stepper
                   steps={generationSteps(current)}
-                  current={status === "failed" ? failedStep(lastActive, current) : status}
+                  current={
+                    status === "completed"
+                      ? status
+                      : failedStep(status === "failed" ? lastActive : status, current)
+                  }
                   failedAt={status === "failed" ? failedStep(lastActive, current) : undefined}
                 />
                 {status === "failed" && (
@@ -147,6 +151,10 @@ export function GenerateScreen({ projectId, roomId }: GenerateScreenProps) {
                 <ReviewPanel
                   key={`${current.id}-${room.data.updatedAt}`}
                   original={room.data.spec as RoomSpec}
+                  method={current.method}
+                  fallbackReason={current.fallbackReason}
+                  quality={current.quality}
+                  cloudUrl={current.cloudUrl}
                   readOnly={status !== "awaiting_review"}
                   approving={approving.isLoading}
                   approveFailed={approving.isError}

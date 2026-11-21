@@ -31,6 +31,8 @@ class LocalSamLabeler:
             )
             process = await asyncio.create_subprocess_exec(
                 sys.executable,
+                # -P keeps the worker's cwd, whose profile.py shadows the stdlib, off sys.path.
+                "-P",
                 "-m",
                 f"infrastructure.labeling.sam3_{self.backend}",
                 str(root),

@@ -104,7 +104,7 @@ async def test_sam_timeout_terminates_subprocess(monkeypatch: pytest.MonkeyPatch
     process = Process()
 
     async def create(*args: str, **kwargs: Any) -> Process:
-        assert args[1:3] == ("-m", "infrastructure.labeling.sam3_cuda")
+        assert args[1:4] == ("-P", "-m", "infrastructure.labeling.sam3_cuda")
         return process
 
     monkeypatch.setattr(asyncio, "create_subprocess_exec", create)

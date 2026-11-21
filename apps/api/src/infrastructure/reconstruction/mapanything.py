@@ -10,7 +10,9 @@ from tempfile import TemporaryDirectory
 from modules.generation.domain.entities import ImageInput
 from modules.generation.domain.reconstruction import ReconstructedFrame, Reconstruction
 
-SCRIPT = Path(__file__).resolve()
+# -P keeps the script folder and the worker's cwd (whose profile.py shadows the stdlib module)
+# off sys.path; otherwise `import mapanything` would load this file instead of the library.
+MODULE = "infrastructure.reconstruction.mapanything"
 
 
 class ReconstructionFailed(RuntimeError):
@@ -30,7 +32,9 @@ class MapAnythingReconstructor:
                 await asyncio.to_thread((root / f"{index:04}.jpg").write_bytes, frame.data)
             process = await asyncio.create_subprocess_exec(
                 sys.executable,
-                str(SCRIPT),
+                "-P",
+                "-m",
+                MODULE,
                 str(root),
                 self.profile,
                 str(self.cpu_resolution),

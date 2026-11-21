@@ -22,9 +22,10 @@ class Process:
 
 async def test_lazy_adapter_reads_subprocess_result(monkeypatch: pytest.MonkeyPatch) -> None:
     async def create(*args: str, **kwargs: Any) -> Process:
-        root = Path(args[2])
+        assert args[1:4] == ("-P", "-m", "infrastructure.reconstruction.mapanything")
+        root = Path(args[4])
         assert (root / "0000.jpg").read_bytes() == b"image"
-        assert args[3:] == ("cpu", "224")
+        assert args[5:] == ("cpu", "224")
         (root / "result.json").write_text(
             json.dumps(
                 [

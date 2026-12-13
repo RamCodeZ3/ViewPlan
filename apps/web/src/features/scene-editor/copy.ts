@@ -164,7 +164,6 @@ export const editorCopy = {
     remove: "Quitar perro",
     seenBy: (ids: readonly string[]) =>
       ids.length === 0 ? "Ninguna cámara ve al perro." : `Lo ven: ${ids.join(", ")}`,
-    caption: "Un perro pasea por la sala para comprobar qué cámaras lo detectan.",
     markerSees: "ve al perro",
   },
   stats: {

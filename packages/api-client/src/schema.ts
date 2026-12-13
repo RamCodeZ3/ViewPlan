@@ -153,7 +153,8 @@ export interface paths {
     get: operations["get_room_api_v1_rooms__room_id__get"];
     put?: never;
     post?: never;
-    delete?: never;
+    /** Delete Room */
+    delete: operations["delete_room_api_v1_rooms__room_id__delete"];
     options?: never;
     head?: never;
     patch?: never;
@@ -191,6 +192,23 @@ export interface paths {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  "/api/v1/rooms/{room_id}/furniture/{object_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Edit Room Furniture */
+    patch: operations["edit_room_furniture_api_v1_rooms__room_id__furniture__object_id__patch"];
     trace?: never;
   };
   "/api/v1/rooms/{room_id}/generations": {
@@ -350,6 +368,8 @@ export interface components {
       modelUrl: string | null;
       /** Name */
       name: string;
+      /** Retired */
+      retired?: boolean;
       /** Slug */
       slug: string;
       /** Specs */
@@ -411,6 +431,26 @@ export interface components {
       code: string;
       /** Message */
       message: string;
+    };
+    /** FurniturePlacementRequest */
+    FurniturePlacementRequest: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "remove" | "restore";
+    };
+    /** FurniturePoseRequest */
+    FurniturePoseRequest: {
+      /**
+       * Action
+       * @constant
+       */
+      action: "move";
+      /** Position */
+      position: [number, number];
+      /** Rotation */
+      rotation?: number | null;
     };
     /** GenerationAccepted */
     GenerationAccepted: {
@@ -621,6 +661,8 @@ export interface components {
       createdAt: string;
       /** Devicecount */
       deviceCount: number;
+      /** Furniturecatalog */
+      furnitureCatalog?: components["schemas"]["RoomObject"][];
       /**
        * Id
        * Format: uuid
@@ -704,6 +746,7 @@ export interface operations {
     parameters: {
       query?: {
         type?: components["schemas"]["CatalogItemType"] | null;
+        includeRetired?: boolean;
         cursor?: string | null;
         limit?: number;
       };
@@ -1060,6 +1103,37 @@ export interface operations {
       };
     };
   };
+  delete_room_api_v1_rooms__room_id__delete: {
+    parameters: {
+      query?: never;
+      header: {
+        "X-Owner-Id": string;
+      };
+      path: {
+        room_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   request_analysis_api_v1_rooms__room_id__analysis_post: {
     parameters: {
       query?: never;
@@ -1113,6 +1187,44 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AssistantReply"];
+        };
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  edit_room_furniture_api_v1_rooms__room_id__furniture__object_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        room_id: string;
+        object_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json":
+          | components["schemas"]["FurniturePoseRequest"]
+          | components["schemas"]["FurniturePlacementRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RoomResponse"];
         };
       };
       /** @description Default Response */

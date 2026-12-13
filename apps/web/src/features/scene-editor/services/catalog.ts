@@ -1,13 +1,14 @@
 import type { CatalogItemResponse, CatalogItemType } from "@sim/api-client";
 import type { MountProfile, SurfaceKind, Vec3 } from "@sim/scene-engine";
 
-export type CatalogTab = "camera" | "enclosure" | "conduit" | "demo";
+export type CatalogTab = "camera" | "enclosure" | "conduit" | "demo" | "furniture";
 
 export interface CatalogEntry {
   slug: string;
   type: CatalogItemType;
   name: string;
   modelUrl: string | null;
+  retired: boolean;
   size: Vec3;
   anchor: Vec3;
   forward: Vec3;
@@ -56,6 +57,7 @@ export function toCatalogEntry(item: CatalogItemResponse): CatalogEntry {
     type: item.type,
     name: item.name,
     modelUrl: item.modelUrl ?? null,
+    retired: item.retired ?? false,
     size: readVector(specs.size, [0.2, 0.2, 0.2]),
     anchor: readVector(specs.anchor, [0, 0, 0]),
     forward: readVector(specs.forward, [0, 0, 1]),

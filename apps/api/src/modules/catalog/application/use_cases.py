@@ -17,7 +17,9 @@ class ListCatalog:
     items: CatalogRepository
 
     async def execute(self, query: ListCatalogQuery) -> Page[CatalogItem]:
-        return await self.items.list(query.item_type, query.page)
+        return await self.items.list(
+            query.item_type, query.page, include_retired=query.include_retired
+        )
 
 
 @dataclass(frozen=True, slots=True)

@@ -21,7 +21,7 @@ export function resolvePlacement(
   entry: CatalogEntry,
   surfaces: readonly MountSurface[],
 ): Placement | null {
-  if (!hit) return null;
+  if (!hit || entry.retired) return null;
   const profile = mountProfile(entry);
   if (profile.surfaces.includes(hit.surface.kind)) {
     return constrainToSurface(hit.point, hit.surface, profile);

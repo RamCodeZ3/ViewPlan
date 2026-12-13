@@ -1,6 +1,10 @@
-import type { ProjectResponse, RoomResponse } from "@sim/api-client";
+import type { components, ProjectResponse, RoomResponse } from "@sim/api-client";
 
 import { api } from "./api";
+
+type FurnitureEdit =
+  | components["schemas"]["FurniturePoseRequest"]
+  | components["schemas"]["FurniturePlacementRequest"];
 
 export const roomEndpoints = api.injectEndpoints({
   endpoints: (build) => ({
@@ -12,7 +16,24 @@ export const roomEndpoints = api.injectEndpoints({
       query: (roomId) => `/rooms/${roomId}`,
       providesTags: (_result, _error, roomId) => [{ type: "Room", id: roomId }],
     }),
+    editRoomFurniture: build.mutation<
+      RoomResponse,
+      { roomId: string; objectId: string; edit: FurnitureEdit }
+    >({
+      query: ({ roomId, objectId, edit }) => ({
+        url: `/rooms/${roomId}/furniture/${encodeURIComponent(objectId)}`,
+        method: "PATCH",
+        body: edit,
+      }),
+      invalidatesTags: (result, _error, { roomId }) =>
+        result
+          ? [
+              { type: "Room", id: roomId },
+              { type: "Room", id: `PROJECT-${result.projectId}` },
+            ]
+          : [],
+    }),
   }),
 });
 
-export const { useGetProjectQuery, useGetRoomQuery } = roomEndpoints;
+export const { useGetProjectQuery, useGetRoomQuery, useEditRoomFurnitureMutation } = roomEndpoints;

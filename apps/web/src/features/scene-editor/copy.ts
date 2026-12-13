@@ -1,4 +1,28 @@
 export const editorCopy = {
+  furniture: {
+    placed: "En la sala",
+    stored: "Guardados en el catálogo",
+    remove: "Quitar de la sala",
+    restore: "Volver a colocar",
+    restoreLabel: (name: string) => `Volver a colocar ${name}`,
+    item: "Mueble",
+    x: "X (m)",
+    z: "Z (m)",
+    rotation: "Giro (°)",
+    save: "Guardar mueble",
+    saving: "Guardando mueble…",
+    saved: {
+      move: "Mueble guardado.",
+      remove: "Mueble guardado en el catálogo de esta sala.",
+      restore: "Mueble colocado en la sala.",
+    },
+    failed: "No se pudo guardar el mueble. Intenta de nuevo.",
+    outside: "Suelta el mueble dentro de la habitación.",
+    mouseHint: "Arrastra para mover · Mayús + arrastrar para girar",
+    mounted: (deviceId: string) =>
+      `Mueve primero el dispositivo ${deviceId}, instalado sobre este mueble.`,
+    collision: (deviceId: string) => `El mueble ocuparía el espacio del dispositivo ${deviceId}.`,
+  },
   breadcrumbRoot: "Proyectos",
   regenerate: "Regenerar sala",
   save: "Guardar escena",
@@ -24,7 +48,13 @@ export const editorCopy = {
   catalog: {
     label: "Catálogo",
     tabsLabel: "Tipo de dispositivo",
-    tabs: { camera: "Cámaras", enclosure: "Gabinetes", conduit: "Cables", demo: "Demo" },
+    tabs: {
+      camera: "Cámaras",
+      enclosure: "Gabinetes",
+      conduit: "Cables",
+      demo: "Demo",
+      furniture: "Muebles",
+    },
     searchLabel: "Buscar en el catálogo",
     searchPlaceholder: "Buscar modelo",
     caption: "Arrastra un modelo a la sala para colocarlo.",
@@ -43,7 +73,7 @@ export const editorCopy = {
       `${w.toFixed(2)} × ${h.toFixed(2)} × ${d.toFixed(2)} m`,
   },
   viewport: {
-    hint: "Arrastra un dispositivo a la sala · clic en una cámara para ver su vista",
+    hint: "Arrastra un mueble para moverlo · clic en una cámara para ver su vista",
     loading: "Cargando modelo…",
     loadFailed: "No se pudo cargar el modelo 3D de la sala.",
     retry: "Reintentar",
@@ -134,7 +164,6 @@ export const editorCopy = {
     remove: "Quitar perro",
     seenBy: (ids: readonly string[]) =>
       ids.length === 0 ? "Ninguna cámara ve al perro." : `Lo ven: ${ids.join(", ")}`,
-    caption: "Un perro pasea por la sala para comprobar qué cámaras lo detectan.",
     markerSees: "ve al perro",
   },
   stats: {

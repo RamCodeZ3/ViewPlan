@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import keyset_page, split_page
 from shared.pagination import Cursor, Page, PageRequest
 
-from ..domain.entities import CatalogItem, CatalogItemType
+from ..domain.entities import RETIRED_CATALOG_SLUGS, CatalogItem, CatalogItemType
 from .mappers import apply_to_model, to_entity, to_model
 from .models import CatalogItemModel
 
@@ -33,8 +33,12 @@ class SqlAlchemyCatalogRepository:
         apply_to_model(item, model)
         await self._session.flush()
 
-    async def list(self, item_type: CatalogItemType | None, page: PageRequest) -> Page[CatalogItem]:
+    async def list(
+        self, item_type: CatalogItemType | None, page: PageRequest, *, include_retired: bool
+    ) -> Page[CatalogItem]:
         statement = select(CatalogItemModel)
+        if not include_retired:
+            statement = statement.where(CatalogItemModel.slug.not_in(RETIRED_CATALOG_SLUGS))
         if item_type is not None:
             statement = statement.where(CatalogItemModel.type == item_type.value)
         models = await self._session.scalars(keyset_page(statement, CatalogItemModel, page))

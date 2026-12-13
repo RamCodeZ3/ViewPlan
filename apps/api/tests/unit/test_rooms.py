@@ -5,6 +5,8 @@ import pytest
 from modules.rooms.application.commands import (
     CompleteRoomGenerationCommand,
     CreateRoomCommand,
+    FurniturePlacement,
+    FurniturePose,
     ListRoomsQuery,
     UpdateRoomSpecCommand,
 )
@@ -12,6 +14,8 @@ from modules.rooms.application.use_cases import (
     CompleteRoomGeneration,
     CountRoomsByProject,
     CreateRoom,
+    DeleteRoom,
+    EditRoomFurniture,
     FailRoomGeneration,
     GetRoom,
     ListRooms,
@@ -20,7 +24,12 @@ from modules.rooms.application.use_cases import (
     UpdateRoomSpec,
 )
 from modules.rooms.domain.entities import Room, RoomInstallationSummary, RoomStatus
-from modules.rooms.domain.errors import ProjectNotFound, RoomNotFound
+from modules.rooms.domain.errors import (
+    FurnitureNotFound,
+    ProjectNotFound,
+    RoomFurnitureUnavailable,
+    RoomNotFound,
+)
 from shared.pagination import PageRequest
 from tests.fakes import (
     FakeInstallationSummaryReader,
@@ -54,6 +63,63 @@ async def test_create_room_requires_existing_project() -> None:
 async def test_get_missing_room_raises() -> None:
     with pytest.raises(RoomNotFound):
         await GetRoom(FakeRoomRepository()).execute(uuid4())
+
+
+async def test_delete_room_requires_project_owner() -> None:
+    rooms, uow = FakeRoomRepository(), FakeUnitOfWork()
+    room = Room.create(uuid4(), "Lobby")
+    await rooms.add(room)
+    delete = DeleteRoom(rooms, FakeProjectReader(room.project_id), uow)
+
+    with pytest.raises(RoomNotFound):
+        await delete.execute(room.id, "other")
+    assert await rooms.get(room.id)
+    assert uow.commits == 0
+
+    await delete.execute(room.id, "owner-1")
+    assert await rooms.get(room.id) is None
+    assert uow.commits == 1
+    with pytest.raises(RoomNotFound):
+        await delete.execute(room.id, "owner-1")
+
+
+async def test_furniture_edits_target_only_objects_in_the_spec_or_catalog() -> None:
+    rooms, uow = FakeRoomRepository(), FakeUnitOfWork()
+    room = Room.create(uuid4(), "Lobby")
+    await rooms.add(room)
+    edit = EditRoomFurniture(rooms, uow)
+    move = FurniturePose((2.25, 1.5), 90)
+
+    with pytest.raises(RoomNotFound):
+        await edit.execute(uuid4(), "obj1", move)
+    with pytest.raises(RoomFurnitureUnavailable):
+        await edit.execute(room.id, "obj1", move)
+    room.replace_spec(sample_spec())
+    await rooms.save(room)
+    with pytest.raises(FurnitureNotFound):
+        await edit.execute(room.id, "unknown", FurniturePlacement(placed=False))
+    assert uow.commits == 0
+
+    moved = await edit.execute(room.id, "obj1", move)
+    assert moved.spec is not None
+    obj = moved.spec.objects[0]
+    assert obj.position == (2.25, 1.5)
+    assert obj.rotation == 90
+
+    await edit.execute(room.id, obj.id, FurniturePlacement(placed=False))
+    stored = await edit.execute(room.id, obj.id, FurniturePlacement(placed=False))
+    assert stored.spec is not None and stored.spec.objects == []
+    assert stored.furniture_catalog == (obj,)
+    with pytest.raises(FurnitureNotFound):
+        await edit.execute(room.id, obj.id, move)
+
+    regenerated = await UpdateRoomSpec(rooms, uow).execute(
+        UpdateRoomSpecCommand(room_id=room.id, spec=sample_spec())
+    )
+    assert regenerated.spec is not None and regenerated.spec.objects[0].id != obj.id
+    restored = await edit.execute(room.id, obj.id, FurniturePlacement(placed=True))
+    assert restored.spec is not None and obj in restored.spec.objects
+    assert restored.furniture_catalog == ()
 
 
 async def test_list_rooms_requires_existing_project() -> None:

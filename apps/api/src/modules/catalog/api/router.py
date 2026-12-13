@@ -22,8 +22,11 @@ async def list_catalog(
     storage: ObjectStorageDep,
     use_case: Annotated[ListCatalog, Depends(get_list_catalog)],
     item_type: Annotated[CatalogItemType | None, Query(alias="type")] = None,
+    include_retired: Annotated[bool, Query(alias="includeRetired")] = False,
 ) -> PageResponse[CatalogItemResponse]:
-    result = await use_case.execute(ListCatalogQuery(item_type=item_type, page=page))
+    result = await use_case.execute(
+        ListCatalogQuery(item_type=item_type, page=page, include_retired=include_retired)
+    )
     ttl = get_settings().presigned_url_ttl_seconds
     items = [
         CatalogItemResponse.from_entity(

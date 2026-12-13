@@ -70,6 +70,9 @@ class FakeProjectReader:
     async def exists(self, project_id: UUID) -> bool:
         return project_id in self.existing
 
+    async def is_owned_by(self, project_id: UUID, owner_id: str) -> bool:
+        return project_id in self.existing and owner_id == "owner-1"
+
 
 class FakeInstallationSummaryReader:
     def __init__(self, summaries: dict[UUID, RoomInstallationSummary] | None = None) -> None:
@@ -86,7 +89,7 @@ class FakeRoomRepository:
     def __init__(self) -> None:
         self.items: dict[UUID, Room] = {}
 
-    async def get(self, room_id: UUID) -> Room | None:
+    async def get(self, room_id: UUID, *, for_update: bool = False) -> Room | None:
         room = self.items.get(room_id)
         return replace(room) if room else None
 
@@ -95,6 +98,9 @@ class FakeRoomRepository:
 
     async def save(self, room: Room) -> None:
         self.items[room.id] = replace(room)
+
+    async def delete(self, room_id: UUID) -> None:
+        self.items.pop(room_id)
 
     async def list_by_project(self, project_id: UUID, page: PageRequest) -> Page[Room]:
         rooms = [r for r in self.items.values() if r.project_id == project_id]
@@ -248,8 +254,15 @@ class FakeCatalogRepository:
     async def save(self, item: CatalogItem) -> None:
         self.items[item.slug] = replace(item)
 
-    async def list(self, item_type: CatalogItemType | None, page: PageRequest) -> Page[CatalogItem]:
-        items = [i for i in self.items.values() if item_type is None or i.type is item_type]
+    async def list(
+        self, item_type: CatalogItemType | None, page: PageRequest, *, include_retired: bool
+    ) -> Page[CatalogItem]:
+        items = [
+            item
+            for item in self.items.values()
+            if (item_type is None or item.type is item_type)
+            and (include_retired or not item.retired)
+        ]
         return paginate(items, page, _cursor)
 
     async def existing_slugs(self, slugs: Iterable[str]) -> set[str]:

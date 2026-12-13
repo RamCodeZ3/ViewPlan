@@ -3,7 +3,7 @@ from uuid import UUID
 
 from shared.pagination import PageRequest
 
-from ..domain.room_spec import RoomSpec
+from ..domain.room_spec import Point, RoomSpec
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,3 +27,14 @@ class UpdateRoomSpecCommand:
 @dataclass(frozen=True, slots=True)
 class CompleteRoomGenerationCommand:
     room_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class FurniturePlacement:
+    placed: bool
+
+
+@dataclass(frozen=True, slots=True)
+class FurniturePose:
+    position: Point
+    rotation: float | None

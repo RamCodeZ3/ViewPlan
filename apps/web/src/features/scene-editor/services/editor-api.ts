@@ -10,7 +10,7 @@ import { api } from "@/store/api";
 export const editorApi = api.injectEndpoints({
   endpoints: (build) => ({
     listCatalog: build.query<CatalogItemResponse[], void>({
-      query: () => ({ url: "/catalog", params: { limit: 100 } }),
+      query: () => ({ url: "/catalog", params: { limit: 100, includeRetired: true } }),
       transformResponse: (page: Page<CatalogItemResponse>) => page.items,
     }),
     getInstallation: build.query<InstallationResponse, string>({

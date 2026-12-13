@@ -92,6 +92,7 @@ export function CameraPovCanvas({
             <DeviceBody
               key={device.id}
               type={entry.type}
+              catalogId={entry.slug}
               size={entry.size}
               position={device.position}
               mount={deviceMount(entry, deviceSurface(device, entry, surfaces))}

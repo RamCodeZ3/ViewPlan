@@ -19,17 +19,23 @@ export function useCatalogEntries(): {
   entries: CatalogEntry[];
   bySlug: ReadonlyMap<string, CatalogEntry>;
   isError: boolean;
+  isLoading: boolean;
 } {
-  const { data, isError } = useListCatalogQuery();
+  const { data, isError, isLoading } = useListCatalogQuery();
   return useMemo(() => {
     const entries = (data ?? []).map(toCatalogEntry);
-    return { entries, bySlug: new Map(entries.map((entry) => [entry.slug, entry])), isError };
-  }, [data, isError]);
+    return {
+      entries: entries.filter((entry) => !entry.retired),
+      bySlug: new Map(entries.map((entry) => [entry.slug, entry])),
+      isError,
+      isLoading,
+    };
+  }, [data, isError, isLoading]);
 }
 
 export function useEditorRoom(roomId: string | null) {
   const room = useGetRoomQuery(roomId ?? skipToken);
-  const spec = room.data?.spec ?? null;
+  const spec = room.currentData?.spec ?? null;
 
   const geometry = useMemo(() => {
     if (!spec) return null;

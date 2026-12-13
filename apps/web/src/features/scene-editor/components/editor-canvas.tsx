@@ -22,6 +22,7 @@ import { FloorGrid, type FloorBounds } from "@/shared/scene/floor-grid";
 import { RoomModel } from "@/shared/scene/room-model";
 import { colors } from "@/shared/ui/theme";
 
+import type { FurnitureEditor } from "../hooks/use-furniture-editor";
 import type { CatalogEntry } from "../services/catalog";
 import type { DogPose } from "../services/dog";
 import { deviceMount, deviceSurface } from "../services/placement";
@@ -72,6 +73,7 @@ export interface EditorCanvasProps {
   selectedId: string | null;
   selectedOptics: CameraOptics | null;
   coverage: FloorCoverage | null;
+  furniture: FurnitureEditor;
   dog: DogScene | null;
   tool: EditorTool;
   placing: CatalogEntry | null;
@@ -171,7 +173,20 @@ export function EditorCanvas(props: EditorCanvasProps) {
         maxDistance={60}
       />
       <Suspense fallback={null}>
-        <RoomModel spec={props.spec} surfaces={props.surfaces} onLoaded={props.onLoaded} />
+        <RoomModel
+          spec={props.spec}
+          surfaces={props.surfaces}
+          onLoaded={props.onLoaded}
+          selectedFurnitureId={props.furniture.selected?.id}
+          onFurniturePointerDown={
+            props.placing || props.placingDog || props.cableDraft || props.waypointCableId
+              ? undefined
+              : (id, group, event) => {
+                  event.stopPropagation();
+                  pressRef.current = { furniture: { id, group, height: event.point.y } };
+                }
+          }
+        />
       </Suspense>
       <FloorGrid bounds={bounds} />
       {props.coverage && <CoverageOverlay coverage={props.coverage} />}
@@ -179,6 +194,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
         <group key={device.id}>
           <DeviceBody
             type={entry.type}
+            catalogId={entry.slug}
             size={entry.size}
             position={device.position}
             mount={mount}
@@ -222,6 +238,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
       {ghost && ghostPosition && (
         <DeviceBody
           type={ghost.entry.type}
+          catalogId={ghost.entry.slug}
           size={ghost.entry.size}
           position={ghostPosition}
           mount={deviceMount(ghost.entry, ghostSurface)}

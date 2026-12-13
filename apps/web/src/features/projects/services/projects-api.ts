@@ -47,6 +47,18 @@ export const projectsApi = api.injectEndpoints({
         { type: "Project", id: "LIST" },
       ],
     }),
+    deleteRoom: build.mutation<void, { projectId: string; roomId: string }>({
+      query: ({ roomId }) => ({ url: `/rooms/${roomId}`, method: "DELETE" }),
+      invalidatesTags: (_result, error, { projectId, roomId }) =>
+        !error || error.status === 404
+          ? [
+              { type: "Room", id: roomId },
+              { type: "Room", id: `PROJECT-${projectId}` },
+              { type: "Project", id: projectId },
+              { type: "Project", id: "LIST" },
+            ]
+          : [],
+    }),
   }),
 });
 
@@ -55,4 +67,5 @@ export const {
   useCreateProjectMutation,
   useListRoomsQuery,
   useCreateRoomMutation,
+  useDeleteRoomMutation,
 } = projectsApi;

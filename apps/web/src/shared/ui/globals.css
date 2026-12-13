@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "./tokens.css";
 
+@utility app-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-muted) var(--color-surface-sunken);
+}
+
 @layer base {
   html,
   body {

@@ -141,6 +141,33 @@ describe("ProjectOverview", () => {
     expect(screen.getByRole("link", { name: /Recepción/ })).toBeInTheDocument();
   });
 
+  it("deletes only the room confirmed on its card", async () => {
+    const listing = { items: [readyRoom, failedRoom] };
+    const { requests } = stubApi([
+      { path: "/projects/p1", body: project },
+      { path: "/projects/p1/rooms", body: listing },
+      { method: "DELETE", path: "/rooms/r1", body: null },
+    ]);
+    const user = userEvent.setup();
+    renderWithStore(<ProjectOverview projectId="p1" />);
+    const remove = await screen.findByRole("button", { name: "Eliminar sala Oficina principal" });
+    await user.click(remove);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+    expect(requests.some((request) => request.method === "DELETE")).toBe(false);
+    await user.click(remove);
+    listing.items = [failedRoom];
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Eliminar sala" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: /Oficina principal/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("link", { name: /Recepción/ })).toBeInTheDocument();
+    expect(
+      requests.filter((request) => request.method === "DELETE").map((request) => request.path),
+    ).toEqual(["/rooms/r1"]);
+  });
+
   it("creates a room and opens the generate screen", async () => {
     const { requests } = stubApi([
       ...routes,

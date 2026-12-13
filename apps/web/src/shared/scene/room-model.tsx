@@ -1,7 +1,7 @@
 "use client";
 
 import { buildRoom, type RoomSpecLike } from "@sim/room-geometry";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { isSeenFromBehind, type MountSurface } from "@sim/scene-engine";
 import { useEffect, useMemo, useRef } from "react";
 import {
@@ -31,6 +31,7 @@ const edgeMaterials = {
   wall: new LineBasicMaterial({ color: sceneColors.wallEdge }),
   object: new LineBasicMaterial({ color: sceneColors.furnitureEdge }),
 };
+const selectedFurnitureEdge = new LineBasicMaterial({ color: sceneColors.cameraSelected });
 
 type SurfaceTag = keyof typeof materials;
 
@@ -93,9 +94,18 @@ export interface RoomModelProps {
   surfaces?: readonly MountSurface[];
   onLoaded?: () => void;
   showCloud?: boolean;
+  selectedFurnitureId?: string;
+  onFurniturePointerDown?: (id: string, group: Object3D, event: ThreeEvent<PointerEvent>) => void;
 }
 
-export function RoomModel({ spec, surfaces, onLoaded, showCloud = false }: RoomModelProps) {
+export function RoomModel({
+  spec,
+  surfaces,
+  onLoaded,
+  showCloud = false,
+  selectedFurnitureId,
+  onFurniturePointerDown,
+}: RoomModelProps) {
   const room = useMemo(() => {
     const built = buildRoom(spec);
     styleRoom(built, showCloud);
@@ -136,6 +146,16 @@ export function RoomModel({ spec, surfaces, onLoaded, showCloud = false }: RoomM
     onLoaded?.();
   }, [room, onLoaded]);
 
+  useEffect(() => {
+    room.traverse((child) => {
+      if (!(child instanceof LineSegments) || child.parent?.userData.surface !== "object") return;
+      child.material =
+        child.parent.userData.specId === selectedFurnitureId
+          ? selectedFurnitureEdge
+          : edgeMaterials.object;
+    });
+  }, [room, selectedFurnitureId]);
+
   useFrame(({ camera }) => {
     showFacingSurfaces(occluders.current, [
       camera.position.x,
@@ -144,5 +164,16 @@ export function RoomModel({ spec, surfaces, onLoaded, showCloud = false }: RoomM
     ]);
   });
 
-  return <primitive object={room} />;
+  const pickFurniture = (event: ThreeEvent<PointerEvent>) => {
+    const { object } = event;
+    const id: unknown = object.userData.specId;
+    if (event.button !== 0 || object.userData.surface !== "object" || typeof id !== "string")
+      return;
+    const front = event.intersections.find((hit) => hit.eventObject === room && hit.object.visible);
+    if (front?.object === object && object.parent) {
+      onFurniturePointerDown?.(id, object.parent, event);
+    }
+  };
+
+  return <primitive object={room} onPointerDown={onFurniturePointerDown && pickFurniture} />;
 }

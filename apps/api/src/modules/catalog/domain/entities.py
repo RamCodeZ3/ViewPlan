@@ -6,6 +6,8 @@ from uuid import UUID, uuid4
 
 from .specs import CameraSpecs, DeviceSpecs
 
+RETIRED_CATALOG_SLUGS = frozenset({"cam-fisheye-01"})
+
 
 class CatalogItemType(StrEnum):
     CAMERA = "camera"
@@ -29,6 +31,10 @@ class CatalogItem:
     specs: dict[str, Any]
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+    @property
+    def retired(self) -> bool:
+        return self.slug in RETIRED_CATALOG_SLUGS
 
     @classmethod
     def create(

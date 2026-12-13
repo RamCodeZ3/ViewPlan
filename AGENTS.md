@@ -434,7 +434,8 @@ contract tests verify their agreement with the JSON Schema.
 
 ```text
 projects        id, name, owner_id, created_at, updated_at
-rooms           id, project_id, name, status, room_spec (jsonb), created_at, updated_at
+rooms           id, project_id, name, status, room_spec (jsonb), furniture_catalog (jsonb),
+                created_at, updated_at
 generations     id, room_id, status, prompt, image_keys (text[]), reference (jsonb),
                 review_required, kind, intent, video_key, frame_keys, profile, method, fallback_reason,
                 quality, error, started_at, finished_at, created_at, updated_at
@@ -447,6 +448,8 @@ Notes:
 - `installations.scene` is one document per room. The editor loads and saves it whole.
 - Use optimistic concurrency on `installations.version`. A stale save returns `409`.
 - Store object keys, not URLs. Generate presigned URLs on read.
+- `rooms.furniture_catalog` holds the removed RoomObjects for that room. Removing or restoring an
+  object updates the catalog and `RoomSpec.objects` in one transaction.
 - Device `rotation` is `[x, y, z]` Euler angles in degrees applied in `YXZ` order:
   pan = Y, tilt = X, roll = Z. Catalog cameras look along local `+Z`, so a positive tilt looks
   down and pan 0 looks towards `+Z`.
@@ -508,6 +511,8 @@ POST   /projects/{projectId}/rooms
 GET    /projects/{projectId}/rooms          (?cursor&limit)
 GET    /rooms/{roomId}
 PATCH  /rooms/{roomId}/spec                 (body: full RoomSpec, replaces it)
+DELETE /rooms/{roomId}                     (header X-Owner-Id, cascades to installations and generations)
+PATCH  /rooms/{roomId}/furniture/{objectId} (body: { action: move|remove|restore })
 
 POST   /rooms/{roomId}/assistant/messages  → 200 { intent, generationId, status }
 POST   /rooms/{roomId}/generations          → 202 { generationId, status }
@@ -539,6 +544,10 @@ Installation cables accept optional `waypoints` (default `[]`); `path` remains t
 polyline used to calculate length.
 
 JSON bodies and responses use camelCase. List responses are `{ items, nextCursor }`.
+The catalog excludes retired models by default. The editor requests `includeRetired=true` to
+resolve models in existing installations and excludes items marked `retired` from placement.
+Furniture moves include `position: [x, z]` in meters and an optional `rotation` in degrees.
+`RoomResponse.furnitureCatalog` lists the removed objects available to restore in that room.
 
 Error body is always:
 

@@ -1,16 +1,27 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, FiniteFloat
 
 from shared.schemas import ApiModel
 
 from ..domain.entities import Room, RoomInstallationSummary, RoomStatus
-from ..domain.room_spec import RoomSpec
+from ..domain.room_spec import RoomObject, RoomSpec
 
 
 class CreateRoomRequest(ApiModel):
     name: str = Field(min_length=1, max_length=200)
+
+
+class FurniturePoseRequest(ApiModel):
+    action: Literal["move"]
+    position: tuple[FiniteFloat, FiniteFloat]
+    rotation: FiniteFloat | None = None
+
+
+class FurniturePlacementRequest(ApiModel):
+    action: Literal["remove", "restore"]
 
 
 class RoomResponse(ApiModel):
@@ -19,6 +30,7 @@ class RoomResponse(ApiModel):
     name: str
     status: RoomStatus
     spec: RoomSpec | None
+    furniture_catalog: list[RoomObject] = Field(default_factory=list)
     device_count: int
     cable_length: float = Field(description="Total cable length in meters")
     created_at: datetime
@@ -37,6 +49,7 @@ class RoomResponse(ApiModel):
             name=room.name,
             status=room.status,
             spec=room.spec,
+            furniture_catalog=list(room.furniture_catalog),
             device_count=summary.device_count,
             cable_length=summary.cable_length,
             created_at=room.created_at,

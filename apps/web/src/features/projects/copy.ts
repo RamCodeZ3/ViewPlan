@@ -41,6 +41,15 @@ export const projectsCopy = {
     failed: "No se pudo crear la sala.",
   },
   room: {
+    delete: {
+      title: "Eliminar sala",
+      label: (name: string) => `Eliminar sala ${name}`,
+      message: (name: string) =>
+        `Se eliminará «${name}» junto con su instalación y su catálogo de muebles. Esta acción es permanente.`,
+      cancel: "Cancelar",
+      removing: "Eliminando…",
+      failed: "No se pudo eliminar la sala. Intenta de nuevo.",
+    },
     status: {
       ready: "Lista",
       generating: "Generando",

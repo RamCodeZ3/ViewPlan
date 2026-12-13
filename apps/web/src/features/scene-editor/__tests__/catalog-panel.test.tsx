@@ -1,10 +1,11 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { renderWithStore } from "@/test/render";
+import { renderWithStore, stubApi } from "@/test/render";
 
 import { CatalogPanel } from "../components/catalog-panel";
+import { useCatalogEntries } from "../hooks/use-editor-room";
 import { toCatalogEntry } from "../services/catalog";
 import { DOG_SLUG } from "../types";
 import { entries } from "./fixtures";
@@ -12,12 +13,47 @@ import { entries } from "./fixtures";
 const card = (name: string) =>
   screen.getByRole("button", { name: `${name}. Arrastra a la sala o pulsa Enter para colocarlo.` });
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("CatalogPanel", () => {
   it("lists cameras with their optics", () => {
     renderWithStore(<CatalogPanel entries={entries} disabled={false} />);
     expect(card("Dome 4MP")).toHaveTextContent("100°×56° · 15 m");
     expect(card("Bullet 8MP")).toBeInTheDocument();
     expect(screen.queryByText("Wall rack 6U")).not.toBeInTheDocument();
+  });
+
+  it("keeps retired cameras resolvable without listing them for placement", async () => {
+    const dome = {
+      id: "dome",
+      slug: "cam-dome-01",
+      type: "camera",
+      name: "Dome 4MP",
+      modelUrl: null,
+      specs: { horizontalFov: 100, verticalFov: 56, range: 15 },
+    };
+    const retired = {
+      ...dome,
+      id: "fisheye",
+      slug: "cam-fisheye-01",
+      name: "Fisheye",
+      retired: true,
+    };
+    stubApi([{ path: "/catalog", body: { items: [dome, retired] } }]);
+    function EditorCatalog() {
+      const catalog = useCatalogEntries();
+      return (
+        <>
+          <CatalogPanel entries={catalog.entries} disabled={false} />
+          <output aria-label="Cámara instalada">{catalog.bySlug.get(retired.slug)?.name}</output>
+        </>
+      );
+    }
+
+    renderWithStore(<EditorCatalog />);
+    expect(await screen.findByRole("button", { name: /Dome 4MP/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Fisheye/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Cámara instalada")).toHaveTextContent("Fisheye");
   });
 
   it("groups racks and enclosures under Gabinetes", async () => {

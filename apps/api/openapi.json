@@ -265,6 +265,10 @@
             "title": "Name",
             "type": "string"
           },
+          "retired": {
+            "title": "Retired",
+            "type": "boolean"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -465,6 +469,63 @@
           "message"
         ],
         "title": "ErrorBody",
+        "type": "object"
+      },
+      "FurniturePlacementRequest": {
+        "properties": {
+          "action": {
+            "enum": [
+              "remove",
+              "restore"
+            ],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "FurniturePlacementRequest",
+        "type": "object"
+      },
+      "FurniturePoseRequest": {
+        "properties": {
+          "action": {
+            "const": "move",
+            "title": "Action",
+            "type": "string"
+          },
+          "position": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Position",
+            "type": "array"
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotation"
+          }
+        },
+        "required": [
+          "action",
+          "position"
+        ],
+        "title": "FurniturePoseRequest",
         "type": "object"
       },
       "GenerationAccepted": {
@@ -1030,6 +1091,13 @@
             "title": "Devicecount",
             "type": "integer"
           },
+          "furnitureCatalog": {
+            "items": {
+              "$ref": "#/components/schemas/RoomObject"
+            },
+            "title": "Furniturecatalog",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1248,6 +1316,16 @@
                 }
               ],
               "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeRetired",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Includeretired",
+              "type": "boolean"
             }
           },
           {
@@ -1770,6 +1848,51 @@
       }
     },
     "/api/v1/rooms/{room_id}": {
+      "delete": {
+        "operationId": "delete_room_api_v1_rooms__room_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Room Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "X-Owner-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Delete Room",
+        "tags": [
+          "rooms"
+        ]
+      },
       "get": {
         "operationId": "get_room_api_v1_rooms__room_id__get",
         "parameters": [
@@ -1903,6 +2026,78 @@
         "summary": "Send Assistant Message",
         "tags": [
           "generation"
+        ]
+      }
+    },
+    "/api/v1/rooms/{room_id}/furniture/{object_id}": {
+      "patch": {
+        "operationId": "edit_room_furniture_api_v1_rooms__room_id__furniture__object_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Room Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "object_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Object Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FurniturePoseRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FurniturePlacementRequest"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Edit Room Furniture",
+        "tags": [
+          "rooms"
         ]
       }
     },

@@ -1,3 +1,4 @@
+from asyncio import gather
 from uuid import uuid4
 
 from httpx import AsyncClient
@@ -88,6 +89,59 @@ async def test_invalid_spec_is_rejected(client: AsyncClient) -> None:
 
     assert response.status_code == 422
     assert "unknown walls" in response.json()["message"]
+
+
+async def test_furniture_catalog_is_persistent_per_room(client: AsyncClient) -> None:
+    project_id = await _project(client)
+    rooms = f"/projects/{project_id}/rooms"
+    first = (await client.post(rooms, json={"name": "A"})).json()["id"]
+    second = (await client.post(rooms, json={"name": "B"})).json()["id"]
+    spec = load_fixture("valid/rectangular-room.json")
+    obj = spec["objects"][0]
+    spec["objects"].append({**obj, "id": "chair/2"})
+    for room_id in (first, second):
+        assert (await client.patch(f"/rooms/{room_id}/spec", json=spec)).status_code == 200
+
+    first_furniture = f"/rooms/{first}/furniture"
+    removed = await gather(
+        client.patch(f"{first_furniture}/{obj['id']}", json={"action": "remove"}),
+        client.patch(f"{first_furniture}/chair%2F2", json={"action": "remove"}),
+    )
+    assert [response.status_code for response in removed] == [200, 200]
+    first_room = (await client.get(f"/rooms/{first}")).json()
+    second_room = (await client.get(f"/rooms/{second}")).json()
+    assert first_room["spec"]["objects"] == []
+    assert {obj["id"] for obj in first_room["furnitureCatalog"]} == {"obj1", "chair/2"}
+    assert second_room["furnitureCatalog"] == []
+    assert second_room["spec"]["objects"] == spec["objects"]
+
+    restored = await client.patch(f"{first_furniture}/{obj['id']}", json={"action": "restore"})
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["spec"]["objects"] == [obj]
+    assert [obj["id"] for obj in restored.json()["furnitureCatalog"]] == ["chair/2"]
+
+
+async def test_delete_room_checks_owner_and_cascades_installation(client: AsyncClient) -> None:
+    project_id = await _project(client)
+    rooms = f"/projects/{project_id}/rooms"
+    removed = (await client.post(rooms, json={"name": "A"})).json()["id"]
+    kept = (await client.post(rooms, json={"name": "B"})).json()["id"]
+    installation = f"/rooms/{removed}/installation"
+    saved = await client.put(
+        installation, json={"scene": {"devices": [], "cables": []}, "version": 0}
+    )
+    assert saved.status_code == 200
+    assert (
+        await client.delete(f"/rooms/{removed}", headers={"X-Owner-Id": "other"})
+    ).status_code == 404
+    assert (await client.get(f"/rooms/{removed}")).status_code == 200
+
+    deleted = await client.delete(f"/rooms/{removed}", headers=OWNER)
+    assert deleted.status_code == 204, deleted.text
+    assert (await client.get(f"/rooms/{removed}")).status_code == 404
+    assert (await client.get(installation)).status_code == 404
+    assert [room["id"] for room in (await client.get(rooms)).json()["items"]] == [kept]
+    assert (await client.get(f"/projects/{project_id}")).json()["roomCount"] == 1
 
 
 async def test_missing_resources_use_the_error_body(client: AsyncClient) -> None:

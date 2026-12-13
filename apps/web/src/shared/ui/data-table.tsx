@@ -25,7 +25,7 @@ export function DataTable<Row extends { id: string }>({
   isCellInvalid,
 }: DataTableProps<Row>) {
   return (
-    <div className="overflow-x-auto rounded-sm border border-border">
+    <div className="app-scrollbar overflow-x-auto rounded-sm border border-border">
       <table className="w-full border-collapse font-mono text-xs">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-surface-sunken">

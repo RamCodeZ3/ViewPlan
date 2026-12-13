@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import keyset_page, split_page
@@ -17,8 +17,10 @@ class SqlAlchemyRoomRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def get(self, room_id: UUID) -> Room | None:
-        model = await self._session.get(RoomModel, room_id)
+    async def get(self, room_id: UUID, *, for_update: bool = False) -> Room | None:
+        model = await self._session.get(
+            RoomModel, room_id, with_for_update=for_update, populate_existing=for_update
+        )
         return to_entity(model) if model else None
 
     async def add(self, room: Room) -> None:
@@ -33,6 +35,9 @@ class SqlAlchemyRoomRepository:
         await self._session.flush()
         await self._session.refresh(model)
         room.updated_at = model.updated_at
+
+    async def delete(self, room_id: UUID) -> None:
+        await self._session.execute(delete(RoomModel).where(RoomModel.id == room_id))
 
     async def count_by_projects(self, project_ids: Iterable[UUID]) -> dict[UUID, int]:
         rows = await self._session.execute(

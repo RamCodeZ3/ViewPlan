@@ -7,6 +7,7 @@ import type { Camera } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
 import type { CatalogEntry } from "../services/catalog";
+import { beginFurnitureDrag, type FurnitureHit } from "../services/furniture-drag";
 import {
   CLICK_TOLERANCE_PX,
   intersectPlane,
@@ -29,11 +30,13 @@ export interface ScenePicker {
 }
 
 export interface Press {
+  pointerId: number;
   x: number;
   y: number;
   deviceId: string | null;
   fromMarker: boolean;
   dragging: boolean;
+  furniture?: FurnitureHit;
 }
 
 const WAYPOINT_KINDS = new Set(["wall", "ceiling"]);
@@ -100,6 +103,7 @@ export function SceneBridge({
 
   useEffect(() => {
     let press: Press | null = null;
+    let furnitureDrag: ReturnType<typeof beginFurnitureDrag> | null = null;
 
     const setControls = (enabled: boolean) => {
       if (controlsRef.current) controlsRef.current.enabled = enabled;
@@ -108,15 +112,31 @@ export function SceneBridge({
     const onDown = (event: PointerEvent) => {
       const pending = pressRef.current;
       pressRef.current = {};
-      if (event.button !== 0) return;
+      if (event.button !== 0 || press) return;
       if (event.target !== element && !pending.fromMarker) return;
       press = {
+        pointerId: event.pointerId,
         x: event.clientX,
         y: event.clientY,
         deviceId: pending.deviceId ?? null,
         fromMarker: pending.fromMarker ?? false,
         dragging: false,
+        furniture: pending.furniture,
       };
+      if (press.furniture) {
+        const current = latest.current;
+        current.onSelect(null);
+        current.furniture.select(press.furniture.id);
+        if (!current.furniture.disabled) {
+          furnitureDrag = beginFurnitureDrag(
+            press.furniture,
+            ray(press.x, press.y),
+            event.shiftKey,
+          );
+        }
+        setControls(false);
+        return;
+      }
       if (press.deviceId && !latest.current.cableDraft) setControls(false);
     };
 
@@ -148,8 +168,17 @@ export function SceneBridge({
           current.onGhost(resolve(event.clientX, event.clientY, current.placing));
         return;
       }
-      if (!press.deviceId || current.cableDraft) return;
+      if (press.pointerId !== event.pointerId) return;
       const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
+      if (press.furniture) {
+        if (!furnitureDrag) return;
+        if (moved > CLICK_TOLERANCE_PX) press.dragging = true;
+        if (press.dragging) {
+          furnitureDrag.preview(ray(event.clientX, event.clientY), event.clientX - press.x);
+        }
+        return;
+      }
+      if (!press.deviceId || current.cableDraft) return;
       if (!press.dragging && moved > CLICK_TOLERANCE_PX) {
         press.dragging = true;
         setControls(false);
@@ -181,27 +210,60 @@ export function SceneBridge({
         if (ghost.placement && !ghost.blockedBy) current.onPlace(current.placing, ghost.placement);
         return;
       }
+      current.furniture.select(null);
       current.onSelect(deviceId);
     };
 
     const onUp = (event: PointerEvent) => {
-      if (!press) return;
+      if (!press || press.pointerId !== event.pointerId) return;
       const finished = press;
       press = null;
       setControls(true);
+      if (finished.furniture) {
+        const drag = furnitureDrag;
+        furnitureDrag = null;
+        if (!drag) return;
+        const pose = finished.dragging
+          ? drag.preview(ray(event.clientX, event.clientY), event.clientX - finished.x)
+          : null;
+        if (pose) {
+          void latest.current.furniture.save(finished.furniture.id, pose).then((saved) => {
+            if (!saved) drag.restore();
+          });
+        } else {
+          drag.restore();
+        }
+        return;
+      }
       if (finished.dragging || finished.fromMarker) return;
       const moved = Math.hypot(event.clientX - finished.x, event.clientY - finished.y);
       if (moved > CLICK_TOLERANCE_PX) return;
       onClick(event, finished.deviceId);
     };
 
+    const cancel = () => {
+      furnitureDrag?.restore();
+      furnitureDrag = null;
+      press = null;
+      setControls(true);
+    };
+
+    const onCancel = (event: PointerEvent) => {
+      if (press?.pointerId === event.pointerId) cancel();
+    };
+
     window.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("blur", cancel);
     return () => {
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("blur", cancel);
+      cancel();
     };
   }, [controlsRef, element, pressRef, ray, resolve, resolveDog]);
 

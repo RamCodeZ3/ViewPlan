@@ -1,14 +1,22 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Path, status
 
-from shared.dependencies import PageRequestDep
+from shared.dependencies import OwnerIdDep, PageRequestDep
 from shared.pagination import PageResponse
 
-from ..application.commands import CreateRoomCommand, ListRoomsQuery, UpdateRoomSpecCommand
+from ..application.commands import (
+    CreateRoomCommand,
+    FurniturePlacement,
+    FurniturePose,
+    ListRoomsQuery,
+    UpdateRoomSpecCommand,
+)
 from ..application.use_cases import (
     CreateRoom,
+    DeleteRoom,
+    EditRoomFurniture,
     GetRoom,
     ListRooms,
     SummarizeRooms,
@@ -18,12 +26,19 @@ from ..domain.entities import Room
 from ..domain.room_spec import RoomSpec
 from .dependencies import (
     get_create_room,
+    get_delete_room,
+    get_edit_room_furniture,
     get_get_room,
     get_list_rooms,
     get_summarize_rooms,
     get_update_room_spec,
 )
-from .schemas import CreateRoomRequest, RoomResponse
+from .schemas import (
+    CreateRoomRequest,
+    FurniturePlacementRequest,
+    FurniturePoseRequest,
+    RoomResponse,
+)
 
 project_rooms_router = APIRouter(prefix="/projects/{project_id}/rooms", tags=["rooms"])
 router = APIRouter(prefix="/rooms", tags=["rooms"])
@@ -80,3 +95,28 @@ async def update_room_spec(
 ) -> RoomResponse:
     room = await use_case.execute(UpdateRoomSpecCommand(room_id=room_id, spec=body))
     return await _single_response(room, summarize)
+
+
+@router.delete("/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_room(
+    room_id: UUID,
+    owner_id: OwnerIdDep,
+    use_case: Annotated[DeleteRoom, Depends(get_delete_room)],
+) -> None:
+    await use_case.execute(room_id, owner_id)
+
+
+@router.patch("/{room_id}/furniture/{object_id:path}")
+async def edit_room_furniture(
+    room_id: UUID,
+    object_id: Annotated[str, Path(min_length=1, max_length=64)],
+    body: FurniturePoseRequest | FurniturePlacementRequest,
+    summarize: SummarizeRoomsDep,
+    use_case: Annotated[EditRoomFurniture, Depends(get_edit_room_furniture)],
+) -> RoomResponse:
+    edit = (
+        FurniturePose(body.position, body.rotation)
+        if isinstance(body, FurniturePoseRequest)
+        else FurniturePlacement(placed=body.action == "restore")
+    )
+    return await _single_response(await use_case.execute(room_id, object_id, edit), summarize)

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es" className={fontVariables}>
+    <html lang="es" className={`${fontVariables} app-scrollbar`}>
       <body>
         <StoreProvider>{children}</StoreProvider>
       </body>

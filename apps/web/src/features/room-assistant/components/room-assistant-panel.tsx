@@ -78,7 +78,7 @@ export function RoomAssistantPanel({ roomId }: { roomId: string }) {
         <ul
           ref={list}
           aria-live="polite"
-          className="m-0 flex max-h-72 list-none flex-col gap-2 overflow-y-auto p-0"
+          className="app-scrollbar m-0 flex max-h-72 list-none flex-col gap-2 overflow-y-auto p-0"
         >
           {messages.map((message) => (
             <Message key={message.id} message={message} />

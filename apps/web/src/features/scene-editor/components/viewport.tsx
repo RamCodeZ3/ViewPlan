@@ -11,6 +11,7 @@ import { InfoIcon } from "@/shared/ui/icons";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 import { editorCopy } from "../copy";
+import type { FurnitureEditor } from "../hooks/use-furniture-editor";
 import { useMountSurfaces } from "../hooks/use-scene-layout";
 import { useViewportActions, type ViewportGeometry } from "../hooks/use-viewport-actions";
 import type { CatalogEntry } from "../services/catalog";
@@ -79,6 +80,7 @@ export interface ViewportProps {
   };
   catalog: ReadonlyMap<string, CatalogEntry>;
   coverage: FloorCoverage | null;
+  furniture: FurnitureEditor;
   dimensionsLabel: string;
   updating: boolean;
   viewWindow: ReactNode;
@@ -109,6 +111,7 @@ export function Viewport({
   geometry,
   catalog,
   coverage,
+  furniture,
   dimensionsLabel,
   updating,
   viewWindow,
@@ -205,6 +208,7 @@ export function Viewport({
             selectedId={selected?.id ?? null}
             selectedOptics={selectedOptics}
             coverage={selected ? null : coverage}
+            furniture={furniture}
             dog={actions.dogScene}
             tool={tool}
             placing={placing}
@@ -217,7 +221,10 @@ export function Viewport({
             checkSpot={actions.checkSpot}
             checkDogSpot={actions.checkDogSpot}
             onLoaded={() => setLoaded(true)}
-            onSelect={actions.select}
+            onSelect={(id) => {
+              if (id !== null) furniture.select(null);
+              actions.select(id);
+            }}
             onMove={actions.move}
             onPlace={(entry, placement) => {
               actions.place(entry, placement);
@@ -257,6 +264,11 @@ export function Viewport({
           {selectedOptics && (
             <span className="rounded-sm bg-surface-sunken/90 px-2 py-1 font-mono text-2xs text-text-subtle">
               {copy.keysHint}
+            </span>
+          )}
+          {furniture.selected && (
+            <span className="rounded-sm bg-surface-sunken/90 px-2 py-1 text-xs text-text-subtle">
+              {editorCopy.furniture.mouseHint}
             </span>
           )}
           {updating && (

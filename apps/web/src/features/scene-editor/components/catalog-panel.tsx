@@ -14,6 +14,7 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 import { editorCopy } from "../copy";
+import type { FurnitureEditor } from "../hooks/use-furniture-editor";
 import { catalogTab, matchesSearch, type CatalogEntry, type CatalogTab } from "../services/catalog";
 import {
   cableDrawEnded,
@@ -23,12 +24,13 @@ import {
 } from "../store/editor-slice";
 import { selectCableDraft, selectPlacingCatalogId } from "../store/selectors";
 import { DOG_SLUG } from "../types";
+import { FurniturePanel } from "./furniture-panel";
 
 const copy = editorCopy.catalog;
 
 export const CATALOG_DRAG_TYPE = "application/x-sim-catalog";
 
-const tabs = (["camera", "enclosure", "conduit", "demo"] as const).map((value) => ({
+const tabs = (["camera", "enclosure", "furniture", "conduit", "demo"] as const).map((value) => ({
   value,
   label: copy.tabs[value],
 }));
@@ -110,18 +112,28 @@ function CatalogCard({ slug, disabled, ...card }: CardProps) {
 export interface CatalogPanelProps {
   entries: readonly CatalogEntry[];
   disabled: boolean;
+  furniture?: FurnitureEditor;
 }
 
 /**
  * Catalog of the editor. Cameras and enclosures are dragged into the room, cables are a tool that
  * joins two devices, and the demo tab holds the dog.
  */
-export function CatalogPanel({ entries, disabled }: CatalogPanelProps) {
+export function CatalogPanel({ entries, disabled, furniture }: CatalogPanelProps) {
   const dispatch = useAppDispatch();
   const placing = useAppSelector(selectPlacingCatalogId);
   const cableDraft = useAppSelector(selectCableDraft);
   const [tab, setTab] = useState<CatalogTab>("camera");
   const [search, setSearch] = useState("");
+  const selectedFurnitureId = furniture?.selected?.id;
+  const [lastSelectedFurniture, setLastSelectedFurniture] = useState(selectedFurnitureId);
+  if (selectedFurnitureId !== lastSelectedFurniture) {
+    setLastSelectedFurniture(selectedFurnitureId);
+    if (selectedFurnitureId) {
+      setTab("furniture");
+      setSearch("");
+    }
+  }
 
   const visible = useMemo(
     () => entries.filter((entry) => catalogTab(entry) === tab && matchesSearch(entry, search)),
@@ -151,7 +163,13 @@ export function CatalogPanel({ entries, disabled }: CatalogPanelProps) {
   return (
     <section aria-labelledby="catalog-label" className="flex flex-col gap-3">
       <SectionLabel id="catalog-label">{copy.label}</SectionLabel>
-      <SegmentedControl label={copy.tabsLabel} items={tabs} value={tab} onChange={setTab} />
+      <SegmentedControl
+        label={copy.tabsLabel}
+        items={furniture ? tabs : tabs.filter((item) => item.value !== "furniture")}
+        value={tab}
+        onChange={setTab}
+        wrap
+      />
       {tab !== "demo" && (
         <SearchField
           label={copy.searchLabel}
@@ -160,56 +178,62 @@ export function CatalogPanel({ entries, disabled }: CatalogPanelProps) {
           onChange={(event) => setSearch(event.target.value)}
         />
       )}
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {tab === "demo" ? (
-          <CatalogCard
-            {...dragHandlers(DOG_SLUG)}
-            name={copy.dogName}
-            specs={copy.dogSpecs}
-            label={copy.cardLabel(copy.dogName)}
-            icon={<DogIcon size={22} />}
-            tone="warn"
-            active={placing === DOG_SLUG}
-            disabled={disabled}
-            onToggle={() => togglePlacement(DOG_SLUG)}
-          />
-        ) : (
-          visible.map((entry) =>
-            entry.type === "conduit" ? (
+      {tab === "furniture" && furniture ? (
+        <FurniturePanel editor={furniture} query={search} />
+      ) : (
+        <>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {tab === "demo" ? (
               <CatalogCard
-                key={entry.slug}
-                name={entry.name}
-                specs={copy.deviceSpecs(...entry.size)}
-                label={copy.cableCardLabel(entry.name)}
-                icon={<CableIcon size={22} />}
+                {...dragHandlers(DOG_SLUG)}
+                name={copy.dogName}
+                specs={copy.dogSpecs}
+                label={copy.cardLabel(copy.dogName)}
+                icon={<DogIcon size={22} />}
                 tone="warn"
-                active={cableDraft !== null}
+                active={placing === DOG_SLUG}
                 disabled={disabled}
-                onToggle={() => dispatch(cableDraft ? cableDrawEnded() : cableDrawStarted())}
+                onToggle={() => togglePlacement(DOG_SLUG)}
               />
             ) : (
-              <CatalogCard
-                key={entry.slug}
-                {...dragHandlers(entry.slug)}
-                name={entry.name}
-                specs={specsLine(entry)}
-                label={copy.cardLabel(entry.name)}
-                icon={<EntryIcon entry={entry} />}
-                tone={entry.type === "camera" ? "blue" : "warn"}
-                active={placing === entry.slug}
-                disabled={disabled}
-                onToggle={() => togglePlacement(entry.slug)}
-              />
-            ),
-          )
-        )}
-      </ul>
-      {tab !== "demo" && visible.length === 0 && (
-        <p className="m-0 text-sm text-text-muted">{copy.empty}</p>
+              visible.map((entry) =>
+                entry.type === "conduit" ? (
+                  <CatalogCard
+                    key={entry.slug}
+                    name={entry.name}
+                    specs={copy.deviceSpecs(...entry.size)}
+                    label={copy.cableCardLabel(entry.name)}
+                    icon={<CableIcon size={22} />}
+                    tone="warn"
+                    active={cableDraft !== null}
+                    disabled={disabled}
+                    onToggle={() => dispatch(cableDraft ? cableDrawEnded() : cableDrawStarted())}
+                  />
+                ) : (
+                  <CatalogCard
+                    key={entry.slug}
+                    {...dragHandlers(entry.slug)}
+                    name={entry.name}
+                    specs={specsLine(entry)}
+                    label={copy.cardLabel(entry.name)}
+                    icon={<EntryIcon entry={entry} />}
+                    tone={entry.type === "camera" ? "blue" : "warn"}
+                    active={placing === entry.slug}
+                    disabled={disabled}
+                    onToggle={() => togglePlacement(entry.slug)}
+                  />
+                ),
+              )
+            )}
+          </ul>
+          {tab !== "demo" && visible.length === 0 && (
+            <p className="m-0 text-sm text-text-muted">{copy.empty}</p>
+          )}
+          <p role="status" className="m-0 text-xs text-text-subtle">
+            {caption}
+          </p>
+        </>
       )}
-      <p role="status" className="m-0 text-xs text-text-subtle">
-        {caption}
-      </p>
     </section>
   );
 }

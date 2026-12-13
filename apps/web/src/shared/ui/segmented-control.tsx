@@ -16,6 +16,7 @@ export interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   mono?: boolean;
   fullWidth?: boolean;
+  wrap?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
@@ -25,6 +26,7 @@ export function SegmentedControl<T extends string>({
   onChange,
   mono = false,
   fullWidth = true,
+  wrap = false,
 }: SegmentedControlProps<T>) {
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -53,7 +55,8 @@ export function SegmentedControl<T extends string>({
       role="tablist"
       aria-label={label}
       className={cx(
-        "max-w-full gap-1 overflow-x-auto rounded-sm bg-bg p-1",
+        "app-scrollbar max-w-full gap-1 overflow-x-auto rounded-sm bg-bg p-1",
+        wrap && "flex-wrap",
         fullWidth ? "flex" : "inline-flex",
       )}
     >

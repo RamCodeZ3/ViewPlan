@@ -15,6 +15,7 @@ import { api } from "@/store/api";
 import { useAppDispatch } from "@/store/hooks";
 
 import { projectsCopy } from "../copy";
+import { DeleteRoomAction } from "./delete-room-action";
 
 const copy = projectsCopy.room;
 
@@ -137,23 +138,30 @@ export function RoomCard({ room }: { room: RoomResponse }) {
       : routes.roomGenerate(room.projectId, room.id);
 
   return (
-    <Link
-      href={href}
+    <article
       className={cx(
-        "flex min-h-[380px] flex-col overflow-hidden rounded-lg border bg-surface text-text no-underline transition-colors hover:border-border-muted",
+        "flex min-h-[380px] min-w-0 flex-col overflow-hidden rounded-lg border bg-surface transition-colors hover:border-border-muted",
         cardBorder[room.status],
       )}
     >
-      <div className="h-[200px] shrink-0 bg-viewport">
-        <Preview room={room} />
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="m-0 min-w-0 truncate text-lg font-semibold">{room.name}</h2>
-          <StatusBadge tone={roomStatusTone[room.status]} label={badge} dot={false} />
+      <Link
+        href={href}
+        className="flex flex-1 flex-col text-text no-underline focus-visible:-outline-offset-2"
+      >
+        <div className="h-[200px] shrink-0 bg-viewport">
+          <Preview room={room} />
         </div>
-        <Details room={room} generation={generation} />
+        <div className="flex flex-1 flex-col gap-3 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="m-0 min-w-0 truncate text-lg font-semibold">{room.name}</h2>
+            <StatusBadge tone={roomStatusTone[room.status]} label={badge} dot={false} />
+          </div>
+          <Details room={room} generation={generation} />
+        </div>
+      </Link>
+      <div className="flex border-t border-border px-3 py-2">
+        <DeleteRoomAction room={room} />
       </div>
-    </Link>
+    </article>
   );
 }

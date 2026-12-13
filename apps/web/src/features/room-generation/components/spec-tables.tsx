@@ -150,7 +150,23 @@ export function SpecTables({ spec, issues, readOnly, onChange }: SpecTablesProps
           columns={[
             { key: "id", header: cols.id, render: (object) => object.id },
             { key: "type", header: cols.type, render: (object) => object.type },
-            { key: "position", header: cols.position, render: (object) => point(object.position) },
+            ...([0, 1] as const).map((index) => ({
+              key: index === 0 ? "x" : "z",
+              header: index === 0 ? "X" : "Z",
+              render: (object: RoomObject) => (
+                <Cell
+                  label={`${index === 0 ? "X" : "Z"} ${object.id}`}
+                  value={object.position[index]}
+                  invalid={invalidField(`object:${object.id}`, "position")}
+                  readOnly={readOnly}
+                  onCommit={(value) => {
+                    const position: RoomObject["position"] = [...object.position];
+                    position[index] = value;
+                    setObject(object.id, { position });
+                  }}
+                />
+              ),
+            })),
             {
               key: "size",
               header: cols.size,

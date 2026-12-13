@@ -110,7 +110,6 @@ export const generationCopy = {
       width: "ancho",
       height: "alto",
       sill: "antepecho",
-      position: "pos x, z",
       size: "w × l × h",
       rotation: "rot",
     },

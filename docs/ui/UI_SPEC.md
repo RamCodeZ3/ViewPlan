@@ -168,7 +168,7 @@ in Redux.
 ### 4.3 Viewport
 
 - Panel `--color-viewport`, radius 12, min-height 560, fills remaining height.
-- Overlay top-left: info chip `Arrastra un dispositivo a la sala · clic en una cámara para ver su vista`.
+- Overlay top-left: info chip `Arrastra un mueble para moverlo · clic en una cámara para ver su vista`.
   Overlay top-right: room dimensions in mono, `5.00 × 4.00 × 2.70 m` from `room_spec.dimensions`.
 - Renders the room `.glb` (presigned URL from the room response) with r3f, loaded via
   `next/dynamic` with `ssr: false`. Scene colors from `sceneColors` in `theme.ts`: floor `#202328`
@@ -178,8 +178,18 @@ in Redux.
   interior is visible; if that is not cheap with the `.glb`, use back-face culling on the walls facing
   the camera.
 
+**Furniture in the scene**
+- Click a piece of furniture to select it and highlight its outline. Drag it on the floor to move
+  it. Hold Shift when starting the drag to rotate it around the vertical axis.
+- Releasing the pointer saves the selected object's pose in `RoomSpec.objects`. The catalog tab
+  `Muebles` shows the coordinates and angle and supports numeric edits.
+- `Quitar de la sala` moves the item into the current room's saved furniture catalog.
+  `Volver a colocar` restores it with the same position and rotation.
+
 **Devices in the scene**
-- Each device is its catalog `.glb` placed with `position`/`rotation` from the scene document.
+- Devices use their catalog dimensions and `position`/`rotation` from the scene document.
+  Bullet and dome cameras use distinct 3D housings, with lenses oriented along the simulated
+  view direction. Existing installations retain their retired fisheye cameras.
 - Each camera also gets an HTML marker (`<Html>` from drei or a projected overlay) above it: pill
   36 px, camera icon + id (`C1`). Unselected: `--color-surface-sunken` fill, blue text, 2 px blue
   border. Selected: primary fill, white text. Markers are real `<button>`s with
@@ -475,7 +485,8 @@ Mockup: `mockups/proyectos.png`.
   current item blue tint, `aria-current="page"`. Cursor pagination: `Cargar más` at the end.
 - Main: title (Space Grotesk 28), caption `{n} salas · actualizado {relative date}`, filter chips
   `Todas` / `Listas` / `En proceso` / `Con errores` (client-side, `aria-pressed`).
-- Room grid `repeat(auto-fit, minmax(min(260px, 100%), 1fr))`, gap 16. Whole card is a link.
+- Room grid `repeat(auto-fit, minmax(min(260px, 100%), 1fr))`, gap 16. The preview and details
+  open the room. Each card has a separate `Eliminar sala` button with a confirmation dialog.
 
 | Status | Border | Badge | Body | Link to |
 |---|---|---|---|---|

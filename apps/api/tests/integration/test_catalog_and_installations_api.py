@@ -62,6 +62,34 @@ async def test_catalog_lists_items_with_model_urls(client: AsyncClient) -> None:
     assert {item["slug"] for item in everything["items"]} == {"cam-dome-01", "box-junction-01"}
 
 
+async def test_retired_camera_is_hidden_and_existing_installations_can_save(
+    client: AsyncClient,
+) -> None:
+    await _seed_catalog()
+    slug = "cam-fisheye-01"
+    async with get_session_factory()() as session:
+        await UpsertCatalogItem(
+            SqlAlchemyCatalogRepository(session), SqlAlchemyUnitOfWork(session)
+        ).execute(
+            UpsertCatalogItemCommand(slug, CatalogItemType.CAMERA, "Fisheye", None, CAMERA_SPECS)
+        )
+
+    cameras = (await client.get("/catalog", params={"type": "camera", "limit": 1})).json()
+    assert [item["slug"] for item in cameras["items"]] == ["cam-dome-01"]
+    assert cameras["nextCursor"] is None
+    legacy = (await client.get("/catalog", params={"includeRetired": True})).json()
+    assert [item["slug"] for item in legacy["items"] if item["retired"]] == [slug]
+
+    room_id = await _room(client)
+    scene = {**SCENE, "devices": [{**SCENE["devices"][0], "catalogId": slug}, SCENE["devices"][1]]}
+    for version in (0, 1):
+        save = await client.put(
+            f"/rooms/{room_id}/installation", json={"scene": scene, "version": version}
+        )
+        assert save.status_code == 200, save.text
+        assert save.json()["scene"]["devices"][0]["catalogId"] == slug
+
+
 async def test_installation_versioned_save_and_load(client: AsyncClient) -> None:
     await _seed_catalog()
     room_id = await _room(client)

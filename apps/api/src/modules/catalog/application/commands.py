@@ -10,6 +10,7 @@ from ..domain.entities import CatalogItemType
 class ListCatalogQuery:
     item_type: CatalogItemType | None
     page: PageRequest
+    include_retired: bool = False
 
 
 @dataclass(frozen=True, slots=True)

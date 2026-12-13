@@ -24,6 +24,7 @@ import { editorCopy } from "../copy";
 import { useCableRouting } from "../hooks/use-cable-routing";
 import { useCatalogEntries, useEditorRoom } from "../hooks/use-editor-room";
 import { useEditorShortcuts } from "../hooks/use-editor-shortcuts";
+import { useFurnitureEditor } from "../hooks/use-furniture-editor";
 import { useRoomCoverage } from "../hooks/use-room-coverage";
 import { useSaveScene } from "../hooks/use-save-scene";
 import { useMountSurfaces } from "../hooks/use-scene-layout";
@@ -114,8 +115,19 @@ export function SceneEditorScreen({
     clearProblem();
   };
 
-  const status = room.data?.status;
-  const ready = Boolean(room.data?.spec) && geometry !== null;
+  const status = room.currentData?.status;
+  const ready = spec !== null && geometry !== null;
+  const furniture = useFurnitureEditor(
+    roomId,
+    room.currentData,
+    mountSurfaces,
+    catalog.bySlug,
+    status === "generating" ||
+      room.isFetching ||
+      loadedRoomId !== roomId ||
+      catalog.isLoading ||
+      catalog.isError,
+  );
 
   return (
     <>
@@ -155,9 +167,18 @@ export function SceneEditorScreen({
       </TopBar>
       <Workspace
         left={
-          <SidePanel label={editorCopy.catalog.label} side="left">
+          <SidePanel
+            label={editorCopy.catalog.label}
+            side="left"
+            className="app-scrollbar min-[1100px]:max-h-[calc(100dvh-var(--spacing-topbar))] min-[1100px]:overflow-y-auto"
+          >
             <NavigationTools />
-            <CatalogPanel entries={catalog.entries} disabled={!ready} />
+            <CatalogPanel
+              key={roomId}
+              entries={catalog.entries}
+              disabled={!ready}
+              furniture={furniture}
+            />
             <DogPanel />
             {assistant}
           </SidePanel>
@@ -189,6 +210,7 @@ export function SceneEditorScreen({
             spec={spec}
             geometry={geometry}
             coverage={coverage}
+            furniture={furniture}
             updating={status === "generating"}
             catalog={catalog.bySlug}
             dimensionsLabel={editorCopy.dimensions(

@@ -13,6 +13,8 @@ import {
   type Wanderer,
 } from "@sim/scene-engine";
 
+import type { DogAction } from "../types";
+
 export const DOG = {
   /** Clearance kept from walls, furniture and floor devices. */
   radius: 0.28,
@@ -28,14 +30,14 @@ export const DOG = {
  */
 export interface DogPose {
   walker: Wanderer;
-  sitting: boolean;
+  action: DogAction;
   /** Seconds since the dog started walking, for the leg animation. */
   clock: number;
 }
 
 export const dogPose: DogPose = {
   walker: { position: [0, 0], heading: 0, target: null, rest: 0 },
-  sitting: false,
+  action: "sit",
   clock: 0,
 };
 
@@ -48,7 +50,7 @@ export function placeDog(area: WalkArea, random: () => number = Math.random): vo
 
 export function advanceDog(area: WalkArea, dt: number, random: () => number = Math.random): void {
   dogPose.clock += dt;
-  if (dogPose.sitting) return;
+  if (dogPose.action !== "walk") return;
   dogPose.walker = stepWanderer(dogPose.walker, area, dt, {
     radius: DOG.radius,
     speed: DOG.speed,
@@ -76,7 +78,7 @@ export function floorObstacles(volumes: readonly DeviceVolume[]): BoxOccluder[] 
 export function dogSamplePoints(pose: DogPose): Vec3[] {
   const [x, z] = pose.walker.position;
   const forward: [number, number] = [Math.sin(pose.walker.heading), Math.cos(pose.walker.heading)];
-  const height = pose.sitting ? DOG.sittingHeight : DOG.standingHeight;
+  const height = pose.action === "sit" ? DOG.sittingHeight : DOG.standingHeight;
   return [0.28, 0, -0.22].map((along, index) => [
     x + forward[0] * along,
     index === 0 ? height : height * 0.7,

@@ -32,11 +32,13 @@ export const DOG_ID = "dog";
 /** Catalog slug of the demo dog card. */
 export const DOG_SLUG = "demo-dog";
 
+export type DogAction = "walk" | "stand" | "sit";
+
 export interface DogState {
   visible: boolean;
   /** [x, z] where the dog was dropped or last dragged. */
   position: [number, number] | null;
-  sitting: boolean;
+  action: DogAction;
   /** Cameras that currently see the dog. */
   seenBy: string[];
 }

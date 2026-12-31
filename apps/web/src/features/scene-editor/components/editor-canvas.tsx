@@ -26,7 +26,14 @@ import type { FurnitureEditor } from "../hooks/use-furniture-editor";
 import type { CatalogEntry } from "../services/catalog";
 import type { DogPose } from "../services/dog";
 import { deviceMount, deviceSurface } from "../services/placement";
-import { DOG_ID, type Cable, type CableDraft, type Device, type EditorTool } from "../types";
+import {
+  DOG_ID,
+  type Cable,
+  type CableDraft,
+  type Device,
+  type DogAction,
+  type EditorTool,
+} from "../types";
 import { CableLine } from "./cable-line";
 import { CameraFrustumView } from "./camera-frustum-view";
 import { CoverageOverlay } from "./coverage-overlay";
@@ -48,14 +55,14 @@ export interface Ghost {
 
 export interface DogScene {
   position: Vec2;
-  sitting: boolean;
+  action: DogAction;
   selected: boolean;
   area: WalkArea;
   occluders: RoomOccluders;
   cameras: ReadonlyArray<{ id: string; optics: CameraOptics }>;
   seenBy: readonly string[];
   onSeen: (cameraIds: string[]) => void;
-  onToggle: () => void;
+  onAction: (action: DogAction) => void;
   onRemove: () => void;
 }
 
@@ -105,7 +112,7 @@ const LEFT_BUTTON: Record<EditorTool, MOUSE> = {
 
 const ghostPose = (point: Vec2): DogPose => ({
   walker: { position: point, heading: 0, target: null, rest: 1 },
-  sitting: true,
+  action: "sit",
   clock: 0,
 });
 

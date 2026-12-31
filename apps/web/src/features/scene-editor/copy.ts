@@ -159,8 +159,8 @@ export const editorCopy = {
   },
   dog: {
     label: "Demostración",
-    sit: "Sentar",
-    walk: "Pasear",
+    controls: "Controles del perro",
+    actions: { walk: "Pasear", stand: "Parar", sit: "Sentar" },
     remove: "Quitar perro",
     seenBy: (ids: readonly string[]) =>
       ids.length === 0 ? "Ninguna cámara ve al perro." : `Lo ven: ${ids.join(", ")}`,

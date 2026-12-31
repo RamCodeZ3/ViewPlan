@@ -29,11 +29,11 @@ import {
   deviceAdded,
   deviceSelected,
   devicesMoved,
+  dogActionChanged,
   dogMoved,
   dogPlaced,
   dogRemoved,
   dogSeen,
-  dogSitToggled,
   viewWindowOpened,
 } from "../store/editor-slice";
 import {
@@ -160,14 +160,14 @@ export function useViewportActions(
       dog.visible && dog.position
         ? {
             position: dog.position,
-            sitting: dog.sitting,
+            action: dog.action,
             selected: selectedId === DOG_ID,
             area: walkArea,
             occluders: geometry.occluders,
             cameras,
             seenBy: dog.seenBy,
             onSeen: onDogSeen,
-            onToggle: () => dispatch(dogSitToggled()),
+            onAction: (action) => dispatch(dogActionChanged(action)),
             onRemove: () => dispatch(dogRemoved()),
           }
         : null,

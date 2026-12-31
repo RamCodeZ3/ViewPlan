@@ -9,7 +9,7 @@ import {
   cableWaypointsCleared,
   devicesMoved,
   dogSeen,
-  dogSitToggled,
+  dogActionChanged,
   dogPlaced,
   dogMoved,
   dogRemoved,
@@ -284,16 +284,18 @@ describe("cables, dog and batched moves", () => {
     expect(editorReducer(withCable(), cableRemoved("K1")).cables).toEqual([]);
   });
 
-  it("drops the dog sitting and selected, then walks, moves and removes it", () => {
+  it("drops the dog sitting and selected, then walks, stands, moves and removes it", () => {
     let state = editorReducer(
       editorReducer(initialEditorState, placementStarted(DOG_SLUG)),
       dogPlaced([2, 3]),
     );
-    expect(state.dog).toEqual({ visible: true, position: [2, 3], sitting: true, seenBy: [] });
+    expect(state.dog).toEqual({ visible: true, position: [2, 3], action: "sit", seenBy: [] });
     expect(state.selectedId).toBe(DOG_ID);
     expect(state.placingCatalogId).toBeNull();
-    state = editorReducer(state, dogSitToggled());
-    expect(state.dog.sitting).toBe(false);
+    state = editorReducer(state, dogActionChanged("walk"));
+    expect(state.dog.action).toBe("walk");
+    state = editorReducer(state, dogActionChanged("stand"));
+    expect(state.dog.action).toBe("stand");
     state = editorReducer(state, dogMoved([1, 1]));
     expect(state.dog.position).toEqual([1, 1]);
     state = editorReducer(state, dogSeen(["C1"]));

@@ -74,11 +74,12 @@ export function DogModel({
   const backRight = useRef<Group>(null);
 
   useFrame(() => {
-    const { walker, sitting, clock } = pose;
+    const { walker, action, clock } = pose;
     if (!root.current || !body.current) return;
     root.current.position.set(walker.position[0], 0, walker.position[1]);
     root.current.rotation.y = walker.heading;
-    const walking = !sitting && walker.rest === 0;
+    const sitting = action === "sit";
+    const walking = action === "walk" && walker.rest === 0;
     const swing = walking ? Math.sin(clock * 11) * 0.5 : 0;
     body.current.rotation.x = sitting ? -0.55 : 0;
     body.current.position.set(0, sitting ? 0.02 : 0, sitting ? -0.06 : 0);

@@ -5,6 +5,7 @@ import type {
   Cable,
   CableDraft,
   Device,
+  DogAction,
   DogState,
   EditorTool,
   SceneDocument,
@@ -39,7 +40,7 @@ export const initialEditorState: EditorState = {
   dirty: false,
   version: null,
   waypointCableId: null,
-  dog: { visible: false, position: null, sitting: false, seenBy: [] },
+  dog: { visible: false, position: null, action: "sit", seenBy: [] },
   cableDraft: null,
 };
 
@@ -149,7 +150,7 @@ const editorSlice = createSlice({
       }
     },
     dogPlaced(state, action: PayloadAction<[number, number]>) {
-      state.dog = { visible: true, position: action.payload, sitting: true, seenBy: [] };
+      state.dog = { visible: true, position: action.payload, action: "sit", seenBy: [] };
       state.placingCatalogId = null;
       state.selectedId = DOG_ID;
     },
@@ -160,8 +161,8 @@ const editorSlice = createSlice({
       state.dog = { ...initialEditorState.dog };
       if (state.selectedId === DOG_ID) state.selectedId = null;
     },
-    dogSitToggled(state) {
-      state.dog.sitting = !state.dog.sitting;
+    dogActionChanged(state, action: PayloadAction<DogAction>) {
+      state.dog.action = action.payload;
     },
     dogSeen(state, action: PayloadAction<string[]>) {
       if (!sameIds(state.dog.seenBy, action.payload)) state.dog.seenBy = action.payload;
@@ -224,7 +225,7 @@ export const {
   dogPlaced,
   dogMoved,
   dogRemoved,
-  dogSitToggled,
+  dogActionChanged,
   cableDrawStarted,
   cableDrawFrom,
   cableDrawEnded,

@@ -228,6 +228,28 @@ export function CableIcon(props: IconProps) {
   );
 }
 
+export function PawIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={1.8} {...props}>
+      <path d="M12 12c-3 0-5.5 3-5.5 5.3C6.5 19 7.7 20 9.2 20c1.1 0 1.8-.5 2.8-.5s1.7.5 2.8.5c1.5 0 2.7-1 2.7-2.7C17.5 15 15 12 12 12z" />
+      <ellipse cx="9" cy="6" rx="1.5" ry="2.2" />
+      <ellipse cx="15" cy="6" rx="1.5" ry="2.2" />
+      <ellipse cx="4.5" cy="11" rx="1.4" ry="2" />
+      <ellipse cx="19.5" cy="11" rx="1.4" ry="2" />
+    </Icon>
+  );
+}
+
+export function SittingDogIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={1.8} {...props}>
+      <path d="M13 4v3l-6 7c-1.5 2-1.5 6 1 6h9V11l1-1h3V7h-4l-4-3z" />
+      <path d="M13 20v-5" />
+      <path d="M6 19c-2 0-3-1-3-3" />
+    </Icon>
+  );
+}
+
 export function DogIcon(props: IconProps) {
   return (
     <Icon strokeWidth={1.8} {...props}>

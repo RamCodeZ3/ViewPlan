@@ -1,6 +1,5 @@
 "use client";
 
-import { Html } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import {
   isFree,
@@ -11,57 +10,26 @@ import {
 } from "@sim/scene-engine";
 import { useEffect, useRef } from "react";
 
-import { CloseIcon } from "@/shared/ui/icons";
-
-import { editorCopy } from "../copy";
 import { advanceDog, camerasSeeingDog, DOG, dogPose, placeDog } from "../services/dog";
+import type { DogAction } from "../types";
+import { DogControls } from "./dog-controls";
 import { DogModel } from "./dog-model";
 
 const SIGHT_INTERVAL = 0.25;
 /** Long frames (tab in background) would teleport the dog. */
 const MAX_FRAME = 0.1;
 
-const copy = editorCopy.dog;
-
 export interface DogSimulatorProps {
   area: WalkArea;
   occluders: RoomOccluders;
   position: Vec2;
-  sitting: boolean;
+  action: DogAction;
   selected: boolean;
   cameras: ReadonlyArray<{ id: string; optics: CameraOptics }>;
   onSeen: (cameraIds: string[]) => void;
   onPointerDown: (event: ThreeEvent<PointerEvent>) => void;
-  onToggle: () => void;
+  onAction: (action: DogAction) => void;
   onRemove: () => void;
-}
-
-function DogControls({
-  sitting,
-  onToggle,
-  onRemove,
-}: Pick<DogSimulatorProps, "sitting" | "onToggle" | "onRemove">) {
-  return (
-    <Html position={[0, 0.85, 0]} center zIndexRange={[9, 3]}>
-      <div className="flex -translate-y-2 items-center gap-1 rounded-pill border border-warn-border bg-surface-sunken/95 p-1 shadow-marker">
-        <button
-          type="button"
-          onClick={onToggle}
-          className="h-7 rounded-pill bg-warn-bg px-3 text-xs font-semibold whitespace-nowrap text-warn-text hover:bg-warn-tint"
-        >
-          {sitting ? copy.walk : copy.sit}
-        </button>
-        <button
-          type="button"
-          aria-label={copy.remove}
-          onClick={onRemove}
-          className="flex size-7 items-center justify-center rounded-pill text-text-muted hover:bg-surface-raised hover:text-text"
-        >
-          <CloseIcon size={14} />
-        </button>
-      </div>
-    </Html>
-  );
 }
 
 /** Walks the dog around the room, reports which cameras see it and shows its controls. */
@@ -69,12 +37,12 @@ export function DogSimulator({
   area,
   occluders,
   position,
-  sitting,
+  action,
   selected,
   cameras,
   onSeen,
   onPointerDown,
-  onToggle,
+  onAction,
   onRemove,
 }: DogSimulatorProps) {
   const latest = useRef({ cameras, occluders, onSeen });
@@ -95,9 +63,9 @@ export function DogSimulator({
   }, [area]);
 
   useEffect(() => {
-    dogPose.sitting = sitting;
+    dogPose.action = action;
     sinceSight.current = SIGHT_INTERVAL;
-  }, [sitting]);
+  }, [action]);
 
   useFrame((_, delta) => {
     advanceDog(area, Math.min(delta, MAX_FRAME));
@@ -110,7 +78,7 @@ export function DogSimulator({
 
   return (
     <DogModel tone={selected ? "selected" : "default"} onPointerDown={onPointerDown}>
-      <DogControls sitting={sitting} onToggle={onToggle} onRemove={onRemove} />
+      <DogControls action={action} onAction={onAction} onRemove={onRemove} />
     </DogModel>
   );
 }

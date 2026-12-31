@@ -1,13 +1,26 @@
-import { occludersFromSpec, type CameraOptics, type RoomSpecLike } from "@sim/scene-engine";
+import {
+  occludersFromSpec,
+  walkAreaFromSpec,
+  type CameraOptics,
+  type RoomSpecLike,
+} from "@sim/scene-engine";
 import { describe, expect, it } from "vitest";
 
 import rectangular from "../../../../../../../packages/room-spec/fixtures/valid/rectangular-room.json";
-import { camerasSeeingDog, dogSamplePoints, floorObstacles, type DogPose } from "../dog";
+import type { DogAction } from "../../types";
+import {
+  advanceDog,
+  camerasSeeingDog,
+  dogPose,
+  dogSamplePoints,
+  floorObstacles,
+  type DogPose,
+} from "../dog";
 
 const occluders = occludersFromSpec(rectangular as unknown as RoomSpecLike);
-const pose = (x: number, z: number, sitting = false): DogPose => ({
+const pose = (x: number, z: number, action: DogAction = "walk"): DogPose => ({
   walker: { position: [x, z], heading: 0, target: null, rest: 0 },
-  sitting,
+  action,
   clock: 0,
 });
 const looking = (position: CameraOptics["position"], pan: number): CameraOptics => ({
@@ -37,9 +50,22 @@ describe("dog", () => {
   });
 
   it("sits higher on its front", () => {
-    expect(dogSamplePoints(pose(1, 1, true))[0]![1]).toBeGreaterThan(
+    expect(dogSamplePoints(pose(1, 1, "sit"))[0]![1]).toBeGreaterThan(
       dogSamplePoints(pose(1, 1))[0]![1],
     );
+  });
+
+  it("only moves while it walks", () => {
+    const area = walkAreaFromSpec(rectangular as unknown as RoomSpecLike, []);
+    const walkFor = (action: DogAction) => {
+      const start = pose(2.5, 3, action);
+      Object.assign(dogPose, start, { walker: { ...start.walker, target: [2.5, 3.5] } });
+      for (let step = 0; step < 5; step += 1) advanceDog(area, 0.1);
+      return dogPose.walker.position;
+    };
+    expect(walkFor("stand")).toEqual([2.5, 3]);
+    expect(walkFor("sit")).toEqual([2.5, 3]);
+    expect(walkFor("walk")).not.toEqual([2.5, 3]);
   });
 
   it("treats devices standing on the floor as obstacles", () => {

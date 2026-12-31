@@ -314,8 +314,9 @@ Grid `repeat(auto-fit, minmax(min(220px, 100%), 1fr))`, `StatCard`s:
   sticks to walls and ceiling, bends at corners and only uses the floor (3× cost) to reach devices
   that stand on it, so it never floats.
 - Tab `Demo` holds the dog. It is placed like a device (drag or click), only on free floor, and
-  appears sitting and selected. A floating pill above it toggles `Pasear` / `Sentar` and removes
-  it (✕); it can be dragged and Delete removes it when selected. While walking it avoids walls,
+  appears sitting and selected. A floating wheel above it, a circle split into four quarter
+  buttons, sets what it does (`Pasear`, `Parar`, `Sentar`; the current one is highlighted) and
+  removes it (`Quitar perro`, trash icon); it can be dragged and Delete removes it when selected. While walking it avoids walls,
   furniture and floor devices. `Demostración` in the left panel lists the cameras that see it
   (`Lo ven: C1, C3`), their markers get an orange dot and the camera view shows `PERRO DETECTADO`.
   The dog is not saved in the scene.
@@ -570,5 +571,5 @@ Decided (2026-11-08, second pass):
 
 10. **No move gizmo**: devices are dragged directly and stick to the surface under the pointer.
 11. **Cables are a tool**, not placeable devices: A → B between two devices, routed on surfaces.
-12. **Dog in the catalog** (`Demo` tab), dropped sitting, toggled from a floating pill.
+12. **Dog in the catalog** (`Demo` tab), dropped sitting, controlled from a floating four-button wheel.
 13. **Furniture collides** with devices; its top faces are mountable like the floor.
